@@ -13,5 +13,8 @@
     "https://yandex.ru/internet",
     "https://www.speedtest.net/ru",
     "https://speed.cloudflare.com"
+  ],
+  "exactUrls": [
+    "https://stealthsurf.io/"
   ]
 }

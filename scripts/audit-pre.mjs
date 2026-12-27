@@ -56,7 +56,7 @@ function hasWebpMagic(buf) {
   )
 }
 
-function isAllowedUrl(rawUrl, allowedPrefixes) {
+function isAllowedUrl(rawUrl, allowedPrefixes, exactUrls = []) {
   let parsed
   try {
     parsed = new URL(rawUrl)
@@ -68,6 +68,23 @@ function isAllowedUrl(rawUrl, allowedPrefixes) {
   }
   if (parsed.username || parsed.password) {
     return { ok: false, reason: 'userinfo (логин/пароль в URL) запрещён' }
+  }
+
+  for (const exact of exactUrls) {
+    let e
+    try {
+      e = new URL(exact)
+    } catch {
+      continue
+    }
+    if (
+      parsed.origin === e.origin &&
+      (parsed.pathname.replace(/\/+$/, '') || '/') === (e.pathname.replace(/\/+$/, '') || '/') &&
+      parsed.search === e.search &&
+      parsed.hash === e.hash
+    ) {
+      return { ok: true, host: parsed.hostname }
+    }
   }
 
   for (const prefix of allowedPrefixes) {
@@ -353,6 +370,7 @@ async function main() {
   // 5. Load allowed URL prefixes
   const allowlistRaw = JSON.parse(await fs.readFile(ALLOWLIST_PATH, 'utf8'))
   const allowedPrefixes = allowlistRaw.allowedPrefixes || []
+  const exactUrls = allowlistRaw.exactUrls || []
 
   // 6. Audit all Markdown articles
   summary.mdCount = mdFiles.length
@@ -421,7 +439,7 @@ async function main() {
     // 6g. Strict external URL allowlist (fail-closed)
     for (const match of prose.matchAll(URL_REGEX)) {
       const rawUrl = match[0].replace(/[.,;:!?)]+$/, '')
-      const check = isAllowedUrl(rawUrl, allowedPrefixes)
+      const check = isAllowedUrl(rawUrl, allowedPrefixes, exactUrls)
       if (!check.ok) {
         errors.push(`[Anti-Phishing] Запрещённая ссылка \`${rawUrl}\` в \`${fileRel}\`: ${check.reason}.`)
       } else {

@@ -42,7 +42,7 @@ async function walkFiles(dir, errors) {
   return out
 }
 
-function isAllowedExternalUrl(rawUrl, allowedPrefixes) {
+function isAllowedExternalUrl(rawUrl, allowedPrefixes, exactUrls = []) {
   let parsed
   try {
     parsed = new URL(rawUrl)
@@ -51,6 +51,24 @@ function isAllowedExternalUrl(rawUrl, allowedPrefixes) {
   }
   if (parsed.protocol !== 'https:') return false
   if (parsed.username || parsed.password) return false
+
+  for (const exact of exactUrls) {
+    if (!exact) continue
+    let e
+    try {
+      e = new URL(exact)
+    } catch {
+      continue
+    }
+    if (
+      parsed.origin === e.origin &&
+      (parsed.pathname.replace(/\/+$/, '') || '/') === (e.pathname.replace(/\/+$/, '') || '/') &&
+      parsed.search === e.search &&
+      parsed.hash === e.hash
+    ) {
+      return true
+    }
+  }
 
   for (const prefix of allowedPrefixes) {
     if (!prefix) continue
@@ -152,6 +170,7 @@ async function auditDist(errors, warnings, summary) {
     SITE_META.repoUrl,
     SITE_META.authorUrl,
   ].filter(Boolean)
+  const exactUrls = (allowlistRaw.exactUrls || []).filter(Boolean)
 
   // 1. robots.txt check
   const robotsPath = path.join(DIST_DIR, 'robots.txt')
@@ -265,7 +284,7 @@ async function auditDist(errors, warnings, summary) {
         errors.push(`[Anti-Phishing] Небезопасная ссылка \`${url}\` в \`dist/${relPath}\`.`)
         continue
       }
-      if (/^https:\/\//i.test(url) && !isAllowedExternalUrl(url, allowedPrefixes)) {
+      if (/^https:\/\//i.test(url) && !isAllowedExternalUrl(url, allowedPrefixes, exactUrls)) {
         errors.push(`[Anti-Phishing] Неразрешённая внешняя ссылка \`${url}\` в \`dist/${relPath}\`.`)
       }
     }

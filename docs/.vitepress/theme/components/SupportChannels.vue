@@ -1,6 +1,6 @@
 <template>
   <div class="ss-channels">
-    <div class="ss-channel is-static">
+    <a class="ss-channel" href="https://stealthsurf.io" target="_blank" rel="noopener noreferrer">
       <span class="ss-ch-icon" aria-hidden="true">
         <svg viewBox="0 0 28 28">
           <circle cx="14" cy="14" r="13" fill="var(--vp-c-brand-1)" />
@@ -13,7 +13,7 @@
         <strong>Сайт</strong>
         <span>Встроенный чат поддержки в личном кабинете</span>
       </div>
-    </div>
+    </a>
 
     <a class="ss-channel" href="https://to.stealthsurf.io/support" target="_blank" rel="noopener noreferrer">
       <span class="ss-ch-icon" aria-hidden="true">

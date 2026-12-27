@@ -168,6 +168,7 @@ export default defineConfig({
       {
         text: 'Справка',
         items: [
+          { text: 'Официальное приложение', link: '/app/' },
           { text: 'Радар доступности', link: '/radar/' },
           { text: 'Что такое tun0?', link: '/tun0/' },
         ],

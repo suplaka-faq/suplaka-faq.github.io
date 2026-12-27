@@ -97,8 +97,18 @@ const { isAutoDetected } = usePlatform()
     </div>
 
     <h2 class="ss-group-title">Справка</h2>
-    <div class="ss-cards ss-cols-2">
-      <a class="ss-card" href="/radar/">
+    <div class="ss-cards ss-cols-3">
+      <a class="ss-card is-tile" href="/app/">
+        <span class="ss-card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4" /><path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" /></svg>
+        </span>
+        <div class="ss-card-body">
+          <strong>Официальное приложение</strong>
+          <small>Почему нужен фирменный клиент и где его скачать</small>
+        </div>
+      </a>
+
+      <a class="ss-card is-tile" href="/radar/">
         <span class="ss-card-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4" /><path d="M12 12l6-6" /></svg>
         </span>
@@ -108,7 +118,7 @@ const { isAutoDetected } = usePlatform()
         </div>
       </a>
 
-      <a class="ss-card" href="/tun0/">
+      <a class="ss-card is-tile" href="/tun0/">
         <span class="ss-card-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .5c0 1.8-2.5 2-2.5 3.5M12 17h.01" /></svg>
         </span>
