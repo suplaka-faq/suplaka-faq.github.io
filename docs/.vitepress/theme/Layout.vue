@@ -6,7 +6,6 @@ import ArticleToolbar from './components/ArticleToolbar.vue'
 import ArticleContribute from './components/ArticleContribute.vue'
 import ImageLightbox from './components/ImageLightbox.vue'
 import { initPlatform } from './composables/usePlatform'
-import { SITE_META } from '../site-meta.mjs'
 
 const { Layout } = DefaultTheme
 const toastText = ref('')
@@ -48,7 +47,6 @@ onUnmounted(() => {
   <Layout>
     <template #nav-bar-content-before>
       <div class="ss-nav-extras">
-        <span class="ss-nav-badge">{{ SITE_META.badgeText }}</span>
         <PlatformSwitcher compact />
       </div>
     </template>
@@ -78,12 +76,6 @@ onUnmounted(() => {
   align-items: center;
   gap: 10px;
   margin-right: 12px;
-}
-
-@media (max-width: 1120px) {
-  .ss-nav-extras .ss-nav-badge {
-    display: none;
-  }
 }
 
 @media (max-width: 959px) {

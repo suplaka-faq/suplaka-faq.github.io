@@ -1,6 +1,7 @@
 @import '@fontsource-variable/onest';
 
 :root {
+  color-scheme: light;
   --vp-font-family-base: 'Onest Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --vp-font-family-mono: ui-monospace, 'Cascadia Code', 'JetBrains Mono', monospace;
 
@@ -41,6 +42,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   /* Dark theme — inspired by docs.stealthsurf.io (night, non-holiday) */
   --vp-c-bg: #090909;
   --vp-c-bg-alt: #111214;
@@ -77,18 +79,71 @@
   --ss-red-soft: rgba(230, 70, 70, 0.12);
 }
 
-/* Navbar subtle unofficial tag */
-.ss-nav-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--vp-c-text-2);
-  background: var(--vp-c-bg-alt);
-  border: 1px solid var(--vp-c-border);
-  white-space: nowrap;
+/* Clean thin sidebar scrollbar (only visible on hover when viewport is short) */
+#app .VPSidebar {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+#app .VPSidebar:hover {
+  scrollbar-color: var(--vp-c-border) transparent;
+}
+
+/* Anchor sidebar cleanly to left edge on desktop & tighten vertical rhythm */
+@media (min-width: 960px) {
+  #app .VPSidebar {
+    padding: var(--vp-nav-height) 24px 28px;
+    width: var(--vp-sidebar-width);
+  }
+
+  #app .VPSidebar .curtain {
+    margin-left: -24px;
+    margin-right: -24px;
+  }
+
+  #app .VPSidebar .group {
+    width: 100%;
+  }
+
+  #app .VPSidebar .group + .group {
+    padding-top: 8px;
+  }
+
+  #app .VPSidebar .VPSidebarItem.level-0 {
+    padding-bottom: 14px;
+  }
+
+  #app .VPNavBar.has-sidebar .title {
+    padding: 0 24px;
+    width: var(--vp-sidebar-width);
+  }
+}
+
+@media (min-width: 1440px) {
+  #app .VPSidebar {
+    padding-left: 24px;
+    padding-right: 24px;
+    width: var(--vp-sidebar-width);
+  }
+
+  #app .VPNavBar.has-sidebar .title {
+    padding: 0 24px;
+    width: var(--vp-sidebar-width);
+  }
+
+  #app .VPNavBar.has-sidebar .content {
+    padding-left: var(--vp-sidebar-width);
+    padding-right: 32px;
+  }
+
+  #app .VPNavBar.has-sidebar .divider {
+    padding-left: var(--vp-sidebar-width);
+  }
+
+  #app .VPContent.has-sidebar {
+    padding-left: var(--vp-sidebar-width);
+    padding-right: 0;
+  }
 }
 
 /* Polish VitePress docs typography & cards */
