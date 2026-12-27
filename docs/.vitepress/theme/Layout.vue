@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import DefaultTheme from 'vitepress/theme'
 import PlatformSwitcher from './components/PlatformSwitcher.vue'
 import ArticleToolbar from './components/ArticleToolbar.vue'
@@ -12,6 +12,83 @@ const toastText = ref('')
 let toastTimer: ReturnType<typeof setTimeout> | undefined
 let sidebarObserver: MutationObserver | undefined
 let lockSyncTimer: ReturnType<typeof setTimeout> | undefined
+let cleanupHashAlign: (() => void) | undefined
+
+function findHashTarget(rawHash: string): HTMLElement | null {
+  if (!rawHash || rawHash === '#') return null
+  let id = rawHash.slice(1)
+  try {
+    id = decodeURIComponent(id)
+  } catch {
+    // Keep raw id if percent-decoding fails
+  }
+  return id ? document.getElementById(id) : null
+}
+
+function scrollToHash(rawHash: string): boolean {
+  const target = findHashTarget(rawHash)
+  if (!target) return false
+  target.scrollIntoView({ block: 'start', behavior: 'auto' })
+  return true
+}
+
+function alignInitialHash() {
+  const initialHash = window.location.hash
+  if (!initialHash || initialHash === '#') return
+
+  let cancelled = false
+  const cancel = () => {
+    cancelled = true
+    teardown()
+  }
+
+  const events: Array<keyof WindowEventMap> = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+  const onLoad = () => {
+    if (!cancelled && window.location.hash === initialHash) {
+      scrollToHash(initialHash)
+    }
+  }
+
+  let timeoutId: ReturnType<typeof setTimeout> | undefined
+
+  const teardown = () => {
+    for (const ev of events) {
+      window.removeEventListener(ev, cancel)
+    }
+    window.removeEventListener('load', onLoad)
+    if (timeoutId) {
+      clearTimeout(timeoutId)
+      timeoutId = undefined
+    }
+  }
+
+  for (const ev of events) {
+    window.addEventListener(ev, cancel, { passive: true, once: true })
+  }
+  if (document.readyState !== 'complete') {
+    window.addEventListener('load', onLoad, { once: true })
+  }
+  timeoutId = setTimeout(teardown, 2500)
+  cleanupHashAlign = teardown
+
+  nextTick(() => {
+    if (cancelled || window.location.hash !== initialHash) return
+    requestAnimationFrame(() => {
+      if (cancelled || window.location.hash !== initialHash) return
+      scrollToHash(initialHash)
+    })
+  })
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      if (cancelled || window.location.hash !== initialHash) return
+      requestAnimationFrame(() => {
+        if (cancelled || window.location.hash !== initialHash) return
+        scrollToHash(initialHash)
+      })
+    })
+  }
+}
 
 function updateDrawerTop() {
   const localNav = document.querySelector('.VPLocalNav') as HTMLElement | null
@@ -132,6 +209,7 @@ async function handleAnchorClick(event: MouseEvent) {
 onMounted(() => {
   initPlatform()
   updateDrawerTop()
+  alignInitialHash()
   document.addEventListener('click', handleAnchorClick)
   document.addEventListener('click', handleMutualMenuToggle, { capture: true })
   window.addEventListener('resize', updateDrawerTop, { passive: true })
@@ -151,6 +229,7 @@ onUnmounted(() => {
   window.removeEventListener('scroll', updateDrawerTop)
   sidebarObserver?.disconnect()
   if (lockSyncTimer) clearTimeout(lockSyncTimer)
+  cleanupHashAlign?.()
 })
 </script>
 

@@ -1,6 +1,54 @@
+import fs from 'node:fs/promises'
+import path from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
+import sharp from 'sharp'
 import { defineConfig } from 'vitepress'
 import { SITE_META } from './site-meta.mjs'
+
+const VIRTUAL_IMAGE_DIMS_ID = 'virtual:image-dimensions'
+const RESOLVED_VIRTUAL_IMAGE_DIMS_ID = '\0' + VIRTUAL_IMAGE_DIMS_ID
+const PUBLIC_IMAGES_DIR = fileURLToPath(new URL('../public/images', import.meta.url))
+
+async function collectImageDimensions(dir: string, rootDir: string, acc: Record<string, { width: number; height: number }>) {
+  let entries
+  try {
+    entries = await fs.readdir(dir, { withFileTypes: true })
+  } catch {
+    return
+  }
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) {
+      await collectImageDimensions(full, rootDir, acc)
+    } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.webp')) {
+      try {
+        const meta = await sharp(full).metadata()
+        if (meta.width && meta.height) {
+          const rel = path.relative(rootDir, full).replace(/\\/g, '/')
+          acc[`/images/${rel}`] = { width: meta.width, height: meta.height }
+        }
+      } catch {
+        // Ignore unreadable image files
+      }
+    }
+  }
+}
+
+function imageDimensionsPlugin() {
+  return {
+    name: 'ss-image-dimensions',
+    resolveId(id: string) {
+      if (id === VIRTUAL_IMAGE_DIMS_ID) return RESOLVED_VIRTUAL_IMAGE_DIMS_ID
+      return null
+    },
+    async load(id: string) {
+      if (id !== RESOLVED_VIRTUAL_IMAGE_DIMS_ID) return null
+      const dims: Record<string, { width: number; height: number }> = {}
+      await collectImageDimensions(PUBLIC_IMAGES_DIR, PUBLIC_IMAGES_DIR, dims)
+      return `export default ${JSON.stringify(dims)}`
+    },
+  }
+}
 
 function escapeHtml(text: string): string {
   return String(text)
@@ -36,8 +84,10 @@ export default defineConfig({
   cleanUrls: true,
   appearance: 'dark',
   lastUpdated: false,
+  scrollOffset: 96,
 
   vite: {
+    plugins: [imageDimensionsPlugin()],
     resolve: {
       alias: [
         {
