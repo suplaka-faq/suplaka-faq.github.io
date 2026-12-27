@@ -113,9 +113,13 @@
     padding-bottom: 14px;
   }
 
-  #app .VPNavBar.has-sidebar .title {
+  #app .VPNavBar.has-sidebar .container > .title {
     padding: 0 24px;
     width: var(--vp-sidebar-width);
+  }
+
+  #app .ss-nav-extras + .VPNavBarSearch {
+    padding-left: 16px;
   }
 }
 
@@ -126,7 +130,7 @@
     width: var(--vp-sidebar-width);
   }
 
-  #app .VPNavBar.has-sidebar .title {
+  #app .VPNavBar.has-sidebar .container > .title {
     padding: 0 24px;
     width: var(--vp-sidebar-width);
   }

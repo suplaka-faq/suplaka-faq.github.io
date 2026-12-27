@@ -75,7 +75,8 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-right: 12px;
+  margin-left: 24px;
+  margin-right: 0;
 }
 
 @media (max-width: 959px) {
