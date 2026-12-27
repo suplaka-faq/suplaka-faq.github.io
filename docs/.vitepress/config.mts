@@ -31,7 +31,7 @@ const footerCopyright = SITE_META.authorLabel
 export default defineConfig({
   lang: 'ru-RU',
   title: SITE_META.siteTitle,
-  titleTemplate: ':title — Неофициальный FAQ',
+  titleTemplate: ':title — Community FAQ',
   description: SITE_META.defaultDescription,
   cleanUrls: true,
   appearance: 'dark',
@@ -139,7 +139,7 @@ export default defineConfig({
     nav: [
       { text: 'Главная', link: '/' },
       { text: 'Не работает', link: '/troubleshooting/' },
-      { text: 'Статус', link: 'https://to.stealthsurf.io/status' },
+      { text: 'Статус серверов', link: 'https://to.stealthsurf.io/status' },
       { text: 'О проекте', link: '/about/' },
     ],
 
@@ -175,7 +175,7 @@ export default defineConfig({
       {
         text: 'Помощь',
         items: [
-          { text: 'Поддержка', link: '/support/' },
+          { text: 'Обращение в поддержку', link: '/support/' },
           { text: 'О базе знаний', link: '/about/' },
         ],
       },
@@ -225,7 +225,7 @@ export default defineConfig({
     },
 
     footer: {
-      message: 'Актуальные условия и статусы проверяйте в официальной консоли StealthSurf.',
+      message: 'Актуальные условия и статусы проверяйте в официальной консоли.',
       copyright: footerCopyright,
     },
   },

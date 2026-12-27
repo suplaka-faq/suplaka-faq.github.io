@@ -8,7 +8,7 @@ const { isAutoDetected } = usePlatform()
 <template>
   <div class="ss-home">
     <header class="ss-hero">
-      <h1>База знаний StealthSurf</h1>
+      <h1>База знаний сообщества</h1>
       <p class="ss-hero-sub">
         Неофициальная справка<a
           class="ss-fn-ref"
@@ -126,7 +126,7 @@ const { isAutoDetected } = usePlatform()
           <svg viewBox="0 0 24 24"><path d="M6 4h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-5l-4.5 3.5V17H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" /></svg>
         </span>
         <div class="ss-card-body">
-          <strong>Поддержка</strong>
+          <strong>Обращение в поддержку</strong>
           <small>Чек-лист перед обращением, внутренний ID и каналы связи (10:00–22:00 МСК)</small>
         </div>
       </a>

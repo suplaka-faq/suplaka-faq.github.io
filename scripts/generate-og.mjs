@@ -126,7 +126,7 @@ function buildOgSvg({ title, description, category }) {
 
   <!-- Footer bar -->
   <line x1="88" y1="518" x2="1112" y2="518" stroke="#ffffff" stroke-opacity="0.09" stroke-width="1.5"/>
-  <text x="88" y="562" font-family="Onest" font-size="22" font-weight="700" fill="#f2f3f5">StealthSurf FAQ</text>
+  <text x="88" y="562" font-family="Onest" font-size="22" font-weight="700" fill="#f2f3f5">Community FAQ</text>
   <text x="1112" y="562" text-anchor="end" font-family="Onest" font-size="19" font-weight="500" fill="#8b8e9b">Неофициальная справка от пользователей</text>
 </svg>`
 }
@@ -161,9 +161,10 @@ async function main() {
     const raw = await fs.readFile(file, 'utf8')
     const { data } = matter(raw, SAFE_MATTER_OPTIONS)
     const slug = getSlug(file)
-    const title = data.ogTitle || data.title || 'База знаний StealthSurf'
+    const title = data.ogTitle || data.title || 'База знаний сообщества'
     const description =
-      data.description || 'Неофициальная база знаний сообщества по настройке StealthSurf.'
+      data.description ||
+      'Неофициальная база знаний сообщества: диагностика, скорость, пинг, маршрутизация и обращение в поддержку.'
     const category = data.ogCategory || 'База знаний'
 
     const svg = buildOgSvg({ title, description, category })
