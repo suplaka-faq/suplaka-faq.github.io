@@ -30,38 +30,79 @@ function scheduleScrollLockSync() {
   }, 320)
 }
 
+let isClosingSibling = false
+
+function closeHeaderMenu() {
+  const navBtn = document.querySelector('.VPNavBarHamburger.active') as HTMLElement | null
+  if (!navBtn) return false
+  navBtn.click()
+  return true
+}
+
+function closeSidebarDrawer() {
+  const sidebar = document.querySelector('.VPSidebar.open')
+  if (!sidebar) return false
+  const backdrop = document.querySelector('.VPBackdrop') as HTMLElement | null
+  backdrop?.click()
+  return true
+}
+
+function closeOutlineDropdown() {
+  const outlineBtn = document.querySelector(
+    '.VPLocalNavOutlineDropdown button.open',
+  ) as HTMLElement | null
+  if (!outlineBtn) return false
+  outlineBtn.click()
+  return true
+}
+
 function handleMutualMenuToggle(event: MouseEvent) {
+  if (isClosingSibling) return
   const target = event.target as HTMLElement | null
   if (!target) return
 
   // Clicking "Разделы" (sidebar toggle)
   if (target.closest('.VPLocalNav .menu')) {
-    const navBtn = document.querySelector('.VPNavBarHamburger.active') as HTMLElement | null
-    if (navBtn) {
-      // Close header menu first, then let this click open the sidebar in one tap
-      navBtn.click()
-      scheduleScrollLockSync()
-      requestAnimationFrame(updateDrawerTop)
+    isClosingSibling = true
+    try {
+      if (closeHeaderMenu()) {
+        scheduleScrollLockSync()
+        requestAnimationFrame(updateDrawerTop)
+      }
+      closeOutlineDropdown()
+      updateDrawerTop()
+      if (closeSidebarDrawer()) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    } finally {
+      isClosingSibling = false
     }
-    updateDrawerTop()
-    const sidebar = document.querySelector('.VPSidebar.open')
-    if (sidebar) {
-      event.preventDefault()
-      event.stopPropagation()
-      const backdrop = document.querySelector('.VPBackdrop') as HTMLElement | null
-      backdrop?.click()
+    return
+  }
+
+  // Clicking "На этой странице" (outline dropdown toggle)
+  if (target.closest('.VPLocalNavOutlineDropdown button')) {
+    isClosingSibling = true
+    try {
+      closeHeaderMenu()
+      closeSidebarDrawer()
+    } finally {
+      isClosingSibling = false
     }
     return
   }
 
   // Clicking "три точки" (header nav screen toggle)
   if (target.closest('.VPNavBarHamburger')) {
-    const sidebar = document.querySelector('.VPSidebar.open')
-    if (sidebar) {
-      // Close sidebar first, then let this click open the header menu in one tap
-      const backdrop = document.querySelector('.VPBackdrop') as HTMLElement | null
-      backdrop?.click()
-      scheduleScrollLockSync()
+    isClosingSibling = true
+    try {
+      if (closeSidebarDrawer()) {
+        scheduleScrollLockSync()
+      }
+      closeOutlineDropdown()
+    } finally {
+      isClosingSibling = false
     }
   }
 }
