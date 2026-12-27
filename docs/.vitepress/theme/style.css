@@ -10,6 +10,7 @@
   --vp-c-bg-alt: #eef5ff;
   --vp-c-bg-elv: #ffffff;
   --vp-c-bg-soft: #ffffff;
+  --vp-sidebar-bg-color: var(--vp-c-bg);
 
   --vp-c-border: rgba(12, 26, 48, 0.11);
   --vp-c-divider: rgba(12, 26, 48, 0.08);
@@ -48,6 +49,7 @@
   --vp-c-bg-alt: #111214;
   --vp-c-bg-elv: #18191b;
   --vp-c-bg-soft: #151618;
+  --vp-sidebar-bg-color: var(--vp-c-bg);
 
   --vp-c-border: rgba(255, 255, 255, 0.09);
   --vp-c-divider: rgba(255, 255, 255, 0.07);
@@ -77,6 +79,68 @@
   --ss-amber-soft: rgba(255, 149, 0, 0.11);
   --ss-red: #e64646;
   --ss-red-soft: rgba(230, 70, 70, 0.12);
+}
+
+/* Global mobile tap-highlight cleanup & crisp theme switching */
+a,
+button,
+summary,
+input,
+select,
+textarea,
+[role='button'],
+[role='option'] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Prevent grey flash mismatch during dark/light switch */
+#app .VPNav,
+#app .VPNavBar,
+#app .VPNavBar .content-body,
+#app .VPNavBar .divider-line,
+#app .VPNavBar .title,
+#app .VPLocalNav {
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+/* Preserve smooth slide animation for the "Разделы" sidebar drawer */
+#app .VPSidebar {
+  background-color: var(--vp-sidebar-bg-color);
+  border-right: 1px solid var(--vp-c-divider);
+  transition:
+    opacity 0.22s ease,
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+#app .VPSidebar.open {
+  transition:
+    opacity 0.22s ease,
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+#app .VPBackdrop {
+  transition: opacity 0.24s ease;
+}
+
+/* Anchor scroll offsets so headings don't tuck behind sticky bars */
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3,
+.vp-doc h4 {
+  scroll-margin-top: calc(var(--vp-nav-height) + 20px);
+}
+
+@media (max-width: 959px) {
+  .vp-doc h1,
+  .vp-doc h2,
+  .vp-doc h3,
+  .vp-doc h4 {
+    scroll-margin-top: 64px;
+  }
 }
 
 /* Keep mobile/tablet sidebar drawer neatly below the "Разделы" bar */
@@ -196,6 +260,8 @@
   border: 1px solid color-mix(in srgb, var(--vp-c-brand-1) 40%, var(--vp-c-border));
   background: var(--vp-c-brand-soft);
   padding: 14px 18px;
+  overflow: hidden;
+  transition: background-color 0.22s ease, border-color 0.22s ease;
 }
 
 .vp-doc details.details[open] {
@@ -206,6 +272,47 @@
 .vp-doc details.details summary {
   font-weight: 700;
   cursor: pointer;
+  user-select: none;
+  transition: color 0.18s ease, opacity 0.14s ease;
+}
+
+.vp-doc details.details summary:active {
+  opacity: 0.72;
+}
+
+@supports (interpolate-size: allow-keywords) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+
+  .vp-doc details.details::details-content {
+    opacity: 0;
+    block-size: 0;
+    overflow-y: clip;
+    transition:
+      block-size 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.22s ease,
+      content-visibility 0.28s allow-discrete;
+  }
+
+  .vp-doc details.details[open]::details-content {
+    opacity: 1;
+    block-size: auto;
+  }
+}
+
+/* Respect reduced motion for all custom transitions */
+@media (prefers-reduced-motion: reduce) {
+  .ss-os-thumb,
+  .ss-platform-enter-active,
+  .ss-search-enter-active,
+  .ss-search-leave-active,
+  .ss-lb-enter-active,
+  .ss-lb-leave-active,
+  .ss-toast-enter-active,
+  .ss-toast-leave-active {
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Inline refresh icon badge */

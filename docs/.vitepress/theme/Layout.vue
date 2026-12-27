@@ -11,6 +11,7 @@ const { Layout } = DefaultTheme
 const toastText = ref('')
 let toastTimer: ReturnType<typeof setTimeout> | undefined
 let sidebarObserver: MutationObserver | undefined
+let lockSyncTimer: ReturnType<typeof setTimeout> | undefined
 
 function updateDrawerTop() {
   const localNav = document.querySelector('.VPLocalNav') as HTMLElement | null
@@ -18,16 +19,50 @@ function updateDrawerTop() {
   document.documentElement.style.setProperty('--ss-drawer-top', `${top}px`)
 }
 
-function handleLocalNavToggle(event: MouseEvent) {
+function scheduleScrollLockSync() {
+  if (lockSyncTimer) clearTimeout(lockSyncTimer)
+  lockSyncTimer = setTimeout(() => {
+    const sidebarOpen = !!document.querySelector('.VPSidebar.open')
+    const navScreenOpen = !!document.querySelector('.VPNavBarHamburger.active')
+    if (sidebarOpen || navScreenOpen) {
+      document.body.style.overflow = 'hidden'
+    }
+  }, 320)
+}
+
+function handleMutualMenuToggle(event: MouseEvent) {
   const target = event.target as HTMLElement | null
-  if (!target?.closest('.VPLocalNav .menu')) return
-  updateDrawerTop()
-  const sidebar = document.querySelector('.VPSidebar.open')
-  if (sidebar) {
-    event.preventDefault()
-    event.stopPropagation()
-    const backdrop = document.querySelector('.VPBackdrop') as HTMLElement | null
-    backdrop?.click()
+  if (!target) return
+
+  // Clicking "Разделы" (sidebar toggle)
+  if (target.closest('.VPLocalNav .menu')) {
+    const navBtn = document.querySelector('.VPNavBarHamburger.active') as HTMLElement | null
+    if (navBtn) {
+      // Close header menu first, then let this click open the sidebar in one tap
+      navBtn.click()
+      scheduleScrollLockSync()
+      requestAnimationFrame(updateDrawerTop)
+    }
+    updateDrawerTop()
+    const sidebar = document.querySelector('.VPSidebar.open')
+    if (sidebar) {
+      event.preventDefault()
+      event.stopPropagation()
+      const backdrop = document.querySelector('.VPBackdrop') as HTMLElement | null
+      backdrop?.click()
+    }
+    return
+  }
+
+  // Clicking "три точки" (header nav screen toggle)
+  if (target.closest('.VPNavBarHamburger')) {
+    const sidebar = document.querySelector('.VPSidebar.open')
+    if (sidebar) {
+      // Close sidebar first, then let this click open the header menu in one tap
+      const backdrop = document.querySelector('.VPBackdrop') as HTMLElement | null
+      backdrop?.click()
+      scheduleScrollLockSync()
+    }
   }
 }
 
@@ -57,7 +92,7 @@ onMounted(() => {
   initPlatform()
   updateDrawerTop()
   document.addEventListener('click', handleAnchorClick)
-  document.addEventListener('click', handleLocalNavToggle, { capture: true })
+  document.addEventListener('click', handleMutualMenuToggle, { capture: true })
   window.addEventListener('resize', updateDrawerTop, { passive: true })
   window.addEventListener('scroll', updateDrawerTop, { passive: true })
 
@@ -70,10 +105,11 @@ onMounted(() => {
 
 onUnmounted(() => {
   document.removeEventListener('click', handleAnchorClick)
-  document.removeEventListener('click', handleLocalNavToggle, { capture: true })
+  document.removeEventListener('click', handleMutualMenuToggle, { capture: true })
   window.removeEventListener('resize', updateDrawerTop)
   window.removeEventListener('scroll', updateDrawerTop)
   sidebarObserver?.disconnect()
+  if (lockSyncTimer) clearTimeout(lockSyncTimer)
 })
 </script>
 
@@ -135,12 +171,12 @@ onUnmounted(() => {
 
 .ss-toast-enter-active,
 .ss-toast-leave-active {
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ss-toast-enter-from,
 .ss-toast-leave-to {
   opacity: 0;
-  transform: translateY(8px);
+  transform: translateY(10px) scale(0.96);
 }
 </style>

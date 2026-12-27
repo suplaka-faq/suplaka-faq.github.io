@@ -90,8 +90,8 @@ onUnmounted(() => {
 
 .ss-lb-close {
   position: fixed;
-  top: 16px;
-  right: 16px;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
   width: 40px;
   height: 40px;
   border-radius: 12px;
@@ -100,21 +100,38 @@ onUnmounted(() => {
   color: #ffffff;
   font-size: 18px;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
 
-.ss-lb-close:hover {
-  background: rgba(82, 158, 244, 0.22);
-  border-color: #529ef4;
+@media (hover: hover) {
+  .ss-lb-close:hover {
+    background: rgba(82, 158, 244, 0.22);
+    border-color: #529ef4;
+  }
+}
+
+.ss-lb-close:active {
+  transform: scale(0.92);
 }
 
 .ss-lb-enter-active,
 .ss-lb-leave-active {
-  transition: opacity 0.18s ease;
+  transition: opacity 0.2s ease;
+}
+
+.ss-lb-enter-active .ss-lb-inner,
+.ss-lb-leave-active .ss-lb-inner {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
 }
 
 .ss-lb-enter-from,
 .ss-lb-leave-to {
   opacity: 0;
+}
+
+.ss-lb-enter-from .ss-lb-inner,
+.ss-lb-leave-to .ss-lb-inner {
+  opacity: 0;
+  transform: scale(0.95);
 }
 </style>

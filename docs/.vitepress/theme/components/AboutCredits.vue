@@ -68,12 +68,18 @@ const contributingUrl = SITE_META.repoUrl
   font-size: 13.5px;
   font-weight: 600;
   text-decoration: none !important;
-  transition: border-color 0.18s ease, background-color 0.18s ease;
+  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.12s ease;
 }
 
-.ss-about-btn:hover {
-  border-color: var(--ss-accent-ring);
-  background: var(--ss-surface-hover);
+.ss-about-btn:active {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) {
+  .ss-about-btn:hover {
+    border-color: var(--ss-accent-ring);
+    background: var(--ss-surface-hover);
+  }
 }
 
 .ss-about-btn.is-primary {
@@ -82,8 +88,10 @@ const contributingUrl = SITE_META.repoUrl
   color: var(--ss-cta-text) !important;
 }
 
-.ss-about-btn.is-primary:hover {
-  background: var(--ss-cta-bg-hover);
-  border-color: var(--ss-cta-bg-hover);
+@media (hover: hover) {
+  .ss-about-btn.is-primary:hover {
+    background: var(--ss-cta-bg-hover);
+    border-color: var(--ss-cta-bg-hover);
+  }
 }
 </style>

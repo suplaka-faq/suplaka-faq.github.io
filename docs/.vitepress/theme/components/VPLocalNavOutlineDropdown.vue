@@ -96,13 +96,18 @@ function onItemClick(e: Event) {
   font-weight: 500;
   line-height: 24px;
   color: var(--vp-c-text-2);
-  transition: color 0.5s;
+  transition: color 0.2s ease, opacity 0.14s ease;
   position: relative;
 }
 
-.VPLocalNavOutlineDropdown button:hover {
-  color: var(--vp-c-text-1);
-  transition: color 0.25s;
+@media (hover: hover) {
+  .VPLocalNavOutlineDropdown button:hover {
+    color: var(--vp-c-text-1);
+  }
+}
+
+.VPLocalNavOutlineDropdown button:active {
+  opacity: 0.72;
 }
 
 .VPLocalNavOutlineDropdown button.open {
@@ -115,7 +120,7 @@ function onItemClick(e: Event) {
   margin-left: 2px;
   font-size: 14px;
   transform: rotate(0);
-  transition: transform 0.25s;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (min-width: 960px) {
@@ -134,16 +139,18 @@ function onItemClick(e: Event) {
 
 .items {
   position: absolute;
-  top: 40px;
+  top: calc(100% + 4px);
   right: 16px;
   left: 16px;
+  z-index: 30;
   display: grid;
   border: 1px solid var(--vp-c-border);
-  border-radius: 8px;
+  border-radius: 12px;
   background-color: var(--vp-c-bg-soft);
-  max-height: calc(var(--vp-vh, 100vh) - 86px);
+  max-height: calc(var(--vp-vh, 100dvh) - 86px);
   overflow: hidden auto;
   box-shadow: var(--vp-shadow-3);
+  transform-origin: top center;
 }
 
 @media (min-width: 960px) {
@@ -151,6 +158,7 @@ function onItemClick(e: Event) {
     right: auto;
     left: calc(var(--vp-sidebar-width) + 32px);
     width: 320px;
+    transform-origin: top left;
   }
 }
 
@@ -160,16 +168,16 @@ function onItemClick(e: Event) {
 }
 
 .flyout-enter-active {
-  transition: all 0.2s ease-out;
+  transition: opacity 0.2s ease-out, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .flyout-leave-active {
-  transition: all 0.15s ease-in;
+  transition: opacity 0.14s ease-in, transform 0.14s ease-in;
 }
 
 .flyout-enter-from,
 .flyout-leave-to {
   opacity: 0;
-  transform: translateY(-16px);
+  transform: translateY(-8px) scale(0.98);
 }
 </style>

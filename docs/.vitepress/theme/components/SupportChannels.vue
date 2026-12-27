@@ -80,12 +80,18 @@
   background: var(--ss-surface);
   color: var(--vp-c-text-1);
   text-decoration: none !important;
-  transition: border-color 0.18s ease, transform 0.18s ease;
+  transition: border-color 0.18s ease, transform 0.16s ease;
 }
 
-a.ss-channel:hover {
-  border-color: var(--vp-c-brand-1);
-  transform: translateY(-2px);
+a.ss-channel:active {
+  transform: scale(0.985);
+}
+
+@media (hover: hover) {
+  a.ss-channel:hover {
+    border-color: var(--vp-c-brand-1);
+    transform: translateY(-2px);
+  }
 }
 
 .ss-ch-icon {

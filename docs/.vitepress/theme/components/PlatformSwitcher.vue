@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { usePlatform } from '../composables/usePlatform'
 
 defineProps<{
@@ -6,18 +7,83 @@ defineProps<{
 }>()
 
 const { platform, isAutoDetected, platforms, setPlatform } = usePlatform()
+
+const groupRef = ref<HTMLElement | null>(null)
+const btnRefs = new Map<string, HTMLButtonElement>()
+const thumbX = ref(0)
+const thumbW = ref(0)
+const thumbMeasured = ref(false)
+const thumbAnimated = ref(false)
+let resizeObserver: ResizeObserver | undefined
+
+function setBtnRef(id: string, el: unknown) {
+  if (el instanceof HTMLButtonElement) {
+    btnRefs.set(id, el)
+  } else {
+    btnRefs.delete(id)
+  }
+}
+
+function updateThumb(allowAnimate = true) {
+  const activeBtn = btnRefs.get(platform.value)
+  if (!activeBtn || activeBtn.offsetWidth === 0) {
+    return
+  }
+  thumbX.value = activeBtn.offsetLeft
+  thumbW.value = activeBtn.offsetWidth
+  if (!thumbMeasured.value) {
+    thumbMeasured.value = true
+    requestAnimationFrame(() => {
+      thumbAnimated.value = true
+    })
+  } else if (allowAnimate) {
+    thumbAnimated.value = true
+  }
+}
+
+watch(platform, () => {
+  nextTick(() => updateThumb(true))
+})
+
+onMounted(() => {
+  nextTick(() => updateThumb(false))
+  if (typeof ResizeObserver !== 'undefined' && groupRef.value) {
+    resizeObserver = new ResizeObserver(() => updateThumb(false))
+    resizeObserver.observe(groupRef.value)
+  }
+  document.fonts?.ready?.then(() => updateThumb(false))
+})
+
+onUnmounted(() => {
+  resizeObserver?.disconnect()
+})
 </script>
 
 <template>
   <div
+    ref="groupRef"
     class="ss-os-switch"
-    :class="{ 'is-compact': compact }"
+    :class="{
+      'is-compact': compact,
+      'has-thumb': thumbMeasured,
+      'is-animated': thumbAnimated,
+    }"
     role="group"
     aria-label="Выбор операционной системы"
   >
+    <span
+      class="ss-os-thumb"
+      aria-hidden="true"
+      :style="
+        thumbMeasured
+          ? { transform: `translateX(${thumbX}px)`, width: `${thumbW}px` }
+          : undefined
+      "
+    />
     <button
       v-for="item in platforms"
       :key="item.id"
+      :ref="(el) => setBtnRef(item.id, el)"
       type="button"
       class="ss-os-btn"
       :class="{ 'is-active': platform === item.id }"
@@ -36,6 +102,7 @@ const { platform, isAutoDetected, platforms, setPlatform } = usePlatform()
 
 <style scoped>
 .ss-os-switch {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -43,9 +110,36 @@ const { platform, isAutoDetected, platforms, setPlatform } = usePlatform()
   border-radius: 999px;
   background: var(--ss-surface);
   border: 1px solid var(--vp-c-border);
+  isolation: isolate;
+}
+
+.ss-os-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-radius: 999px;
+  background: var(--ss-cta-bg);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--ss-cta-bg) 35%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform, width;
+}
+
+.ss-os-switch.has-thumb .ss-os-thumb {
+  opacity: 1;
+}
+
+.ss-os-switch.is-animated .ss-os-thumb {
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ss-os-btn {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -59,7 +153,8 @@ const { platform, isAutoDetected, platforms, setPlatform } = usePlatform()
   line-height: 1.2;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.18s ease, color 0.18s ease;
+  user-select: none;
+  transition: color 0.2s ease, transform 0.14s ease;
 }
 
 .is-compact .ss-os-btn {
@@ -67,21 +162,21 @@ const { platform, isAutoDetected, platforms, setPlatform } = usePlatform()
   font-size: 12px;
 }
 
-.ss-os-btn:hover {
-  color: var(--vp-c-text-1);
+@media (hover: hover) {
+  .ss-os-btn:hover {
+    color: var(--vp-c-text-1);
+  }
+}
+
+.ss-os-btn:active {
+  transform: scale(0.95);
 }
 
 .ss-os-btn.is-active {
-  background: var(--ss-cta-bg);
   color: var(--ss-cta-text);
-  font-weight: 700;
 }
 
-.ss-auto-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.7;
+.ss-os-switch:not(.has-thumb) .ss-os-btn.is-active {
+  background: var(--ss-cta-bg);
 }
 </style>

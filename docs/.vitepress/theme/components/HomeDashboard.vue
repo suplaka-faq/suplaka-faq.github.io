@@ -165,7 +165,7 @@ const { isAutoDetected } = usePlatform()
 
 .ss-hero h1 {
   margin: 0 0 10px;
-  font-size: clamp(28px, 5vw, 38px);
+  font-size: clamp(24px, 5.2vw, 38px);
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.025em;
@@ -192,9 +192,11 @@ const { isAutoDetected } = usePlatform()
   transition: opacity 0.18s ease, transform 0.18s ease;
 }
 
-.ss-fn-ref:hover {
-  opacity: 0.8;
-  transform: scale(1.15);
+@media (hover: hover) {
+  .ss-fn-ref:hover {
+    opacity: 0.8;
+    transform: scale(1.15);
+  }
 }
 
 .ss-hero-os {
@@ -286,13 +288,19 @@ const { isAutoDetected } = usePlatform()
   background: var(--ss-surface-card);
   color: var(--vp-c-text-1);
   text-decoration: none;
-  transition: border-color 0.18s ease, transform 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+  transition: border-color 0.18s ease, transform 0.16s ease, background-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.ss-card:hover {
-  border-color: var(--ss-accent-ring);
-  background: var(--ss-surface-hover);
-  transform: translateY(-2px);
+.ss-card:active {
+  transform: scale(0.985);
+}
+
+@media (hover: hover) {
+  .ss-card:hover {
+    border-color: var(--ss-accent-ring);
+    background: var(--ss-surface-hover);
+    transform: translateY(-2px);
+  }
 }
 
 .ss-card.is-tile {
@@ -356,8 +364,10 @@ const { isAutoDetected } = usePlatform()
   transition: transform 0.18s ease;
 }
 
-.ss-card:hover .ss-card-arrow {
-  transform: translateX(4px);
+@media (hover: hover) {
+  .ss-card:hover .ss-card-arrow {
+    transform: translateX(4px);
+  }
 }
 
 /* Primary CTA Card */
@@ -368,9 +378,11 @@ const { isAutoDetected } = usePlatform()
   color: var(--ss-cta-text);
 }
 
-.ss-card-cta:hover {
-  background: var(--ss-cta-bg-hover);
-  border-color: var(--ss-cta-bg-hover);
+@media (hover: hover) {
+  .ss-card-cta:hover {
+    background: var(--ss-cta-bg-hover);
+    border-color: var(--ss-cta-bg-hover);
+  }
 }
 
 .ss-card-cta strong {
@@ -394,8 +406,10 @@ const { isAutoDetected } = usePlatform()
   border-color: color-mix(in srgb, var(--ss-amber) 45%, var(--vp-c-border));
 }
 
-.ss-card-help:hover {
-  border-color: var(--ss-amber);
+@media (hover: hover) {
+  .ss-card-help:hover {
+    border-color: var(--ss-amber);
+  }
 }
 
 @media (max-width: 720px) {
@@ -415,6 +429,17 @@ const { isAutoDetected } = usePlatform()
   .ss-card.is-tile {
     flex-direction: row;
     align-items: center;
+  }
+}
+
+@media (max-width: 520px) {
+  .ss-hero-os {
+    gap: 10px 12px;
+  }
+
+  .ss-os-auto {
+    flex-basis: 100%;
+    margin-top: -4px;
   }
 }
 </style>

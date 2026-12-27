@@ -4,7 +4,7 @@ import { computed, defineAsyncComponent, ref } from 'vue'
 import { useData } from 'vitepress'
 
 const VPLocalSearchBox = defineAsyncComponent(
-  () => import('vitepress/dist/client/theme-default/components/VPLocalSearchBox.vue'),
+  () => import('./VPLocalSearchBox.vue'),
 )
 
 const { theme } = useData()
@@ -17,6 +17,21 @@ const buttonAriaLabel = computed(
 )
 
 const showSearch = ref(false)
+
+function openSearch() {
+  // Close any open mobile drawer or header menu before opening search
+  if (typeof document !== 'undefined') {
+    const sidebarOpen = document.querySelector('.VPSidebar.open')
+    if (sidebarOpen) {
+      ;(document.querySelector('.VPBackdrop') as HTMLElement | null)?.click()
+    }
+    const hamburgerActive = document.querySelector('.VPNavBarHamburger.active') as HTMLElement | null
+    if (hamburgerActive) {
+      hamburgerActive.click()
+    }
+  }
+  showSearch.value = true
+}
 
 function isEditingContent(event: KeyboardEvent): boolean {
   const element = event.target as HTMLElement | null
@@ -33,21 +48,25 @@ function isEditingContent(event: KeyboardEvent): boolean {
 onKeyStroke('/', (event) => {
   if (!isEditingContent(event)) {
     event.preventDefault()
-    showSearch.value = true
+    openSearch()
   }
 })
 </script>
 
 <template>
   <div class="VPNavBarSearch">
-    <VPLocalSearchBox v-if="showSearch" @close="showSearch = false" />
+    <Teleport to="body">
+      <Transition name="ss-search">
+        <VPLocalSearchBox v-if="showSearch" @close="showSearch = false" />
+      </Transition>
+    </Teleport>
 
     <div id="local-search">
       <button
         type="button"
         class="DocSearch DocSearch-Button"
         :aria-label="buttonAriaLabel"
-        @click="showSearch = true"
+        @click="openSearch"
       >
         <span class="DocSearch-Button-Container">
           <span class="vp-icon DocSearch-Search-Icon"></span>
@@ -83,19 +102,27 @@ onKeyStroke('/', (event) => {
   align-items: center;
   margin: 0;
   padding: 0;
-  width: 48px;
-  height: 55px;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
   background: transparent;
-  transition: border-color 0.25s;
+  transition: border-color 0.2s ease, background-color 0.18s ease, transform 0.12s ease;
 }
 
-.DocSearch-Button:hover {
-  background: transparent;
+.DocSearch-Button:active {
+  transform: scale(0.94);
+  background: var(--vp-c-default-soft);
 }
 
-.DocSearch-Button:focus {
-  outline: 1px dotted;
-  outline: 5px auto -webkit-focus-ring-color;
+@media (hover: hover) {
+  .DocSearch-Button:hover {
+    background: var(--vp-c-default-soft);
+  }
+}
+
+.DocSearch-Button:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
 }
 
 .DocSearch-Button:focus:not(:focus-visible) {
@@ -106,13 +133,19 @@ onKeyStroke('/', (event) => {
   .DocSearch-Button {
     justify-content: flex-start;
     border: 1px solid transparent;
-    border-radius: 8px;
+    border-radius: 10px;
     padding: 0 14px 0 12px;
     width: 100%;
     height: 40px;
     background-color: var(--vp-c-bg-alt);
   }
 
+  .DocSearch-Button:active {
+    background-color: var(--vp-c-bg-alt);
+  }
+}
+
+@media (min-width: 768px) and (hover: hover) {
   .DocSearch-Button:hover {
     border-color: var(--vp-c-brand-1);
     background: var(--vp-c-bg-alt);
@@ -126,11 +159,11 @@ onKeyStroke('/', (event) => {
 
 .DocSearch-Button .DocSearch-Search-Icon {
   position: relative;
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
   color: var(--vp-c-text-1);
   fill: currentColor;
-  transition: color 0.5s;
+  transition: color 0.2s ease;
 }
 
 @media (min-width: 768px) {
@@ -150,11 +183,13 @@ onKeyStroke('/', (event) => {
   font-size: 13px;
   font-weight: 500;
   color: var(--vp-c-text-2);
-  transition: color 0.5s;
+  transition: color 0.2s ease;
 }
 
-.DocSearch-Button:hover .DocSearch-Button-Placeholder {
-  color: var(--vp-c-text-1);
+@media (hover: hover) {
+  .DocSearch-Button:hover .DocSearch-Button-Placeholder {
+    color: var(--vp-c-text-1);
+  }
 }
 
 @media (min-width: 768px) {
@@ -165,5 +200,34 @@ onKeyStroke('/', (event) => {
 
 .DocSearch-Search-Icon {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' stroke-width='1.6' viewBox='0 0 20 20'%3E%3Cpath fill='none' stroke='currentColor' stroke-linecap='round' stroke-linejoin='round' d='m14.386 14.386 4.088 4.088-4.088-4.088A7.533 7.533 0 1 1 3.733 3.733a7.533 7.533 0 0 1 10.653 10.653z'/%3E%3C/svg%3E");
+}
+
+/* Search modal enter/leave transition */
+.ss-search-enter-active,
+.ss-search-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.ss-search-enter-active .shell,
+.ss-search-leave-active .shell {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.ss-search-enter-from,
+.ss-search-leave-to {
+  opacity: 0;
+}
+
+.ss-search-enter-from .shell,
+.ss-search-leave-to .shell {
+  opacity: 0;
+  transform: translateY(-10px) scale(0.98);
+}
+
+@media (max-width: 767px) {
+  .ss-search-enter-from .shell,
+  .ss-search-leave-to .shell {
+    transform: translateY(14px);
+  }
 }
 </style>

@@ -108,7 +108,11 @@ async function copyUrl(includeOs: boolean) {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+
+.ss-copy-btn:active {
+  transform: scale(0.96);
 }
 
 .ss-copy-btn svg {
@@ -121,9 +125,11 @@ async function copyUrl(includeOs: boolean) {
   stroke-linejoin: round;
 }
 
-.ss-copy-btn:hover {
-  border-color: var(--vp-c-brand-1);
-  color: var(--ss-accent-text);
+@media (hover: hover) {
+  .ss-copy-btn:hover {
+    border-color: var(--vp-c-brand-1);
+    color: var(--ss-accent-text);
+  }
 }
 
 .ss-copy-btn.is-subtle {

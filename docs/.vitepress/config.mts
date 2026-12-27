@@ -47,6 +47,12 @@ export default defineConfig({
           ),
         },
         {
+          find: /^.*\/VPLocalSearchBox\.vue$/,
+          replacement: fileURLToPath(
+            new URL('./theme/components/VPLocalSearchBox.vue', import.meta.url),
+          ),
+        },
+        {
           find: /^.*\/VPLocalNavOutlineDropdown\.vue$/,
           replacement: fileURLToPath(
             new URL('./theme/components/VPLocalNavOutlineDropdown.vue', import.meta.url),
