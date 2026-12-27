@@ -10,7 +10,11 @@ const { isAutoDetected } = usePlatform()
     <header class="ss-hero">
       <h1>База знаний StealthSurf</h1>
       <p class="ss-hero-sub">
-        Неофициальная справка от пользователей: диагностика подключения, скорость, пинг, маршрутизация
+        Неофициальная справка<a
+          class="ss-fn-ref"
+          href="#ss-unofficial-note"
+          aria-label="Сноска: неофициальный материал"
+        >*</a> от пользователей: диагностика подключения, скорость, пинг, маршрутизация
         и обращение в поддержку. Сверяйте пункты меню с актуальной версией клиента и консоли.
       </p>
 
@@ -21,8 +25,8 @@ const { isAutoDetected } = usePlatform()
       </div>
     </header>
 
-    <div class="ss-disclaimer">
-      <strong>Неофициальный материал.</strong>
+    <div id="ss-unofficial-note" class="ss-disclaimer">
+      <strong><span class="ss-fn-mark" aria-hidden="true">*</span> Неофициальный материал.</strong>
       Эта база знаний составлена участниками сообщества и не относится к официальной команде StealthSurf.
       Актуальные тарифы и статус серверов проверяйте в консоли и на
       <a href="https://to.stealthsurf.io/status" target="_blank" rel="noopener noreferrer">странице статуса</a>.
@@ -30,7 +34,6 @@ const { isAutoDetected } = usePlatform()
 
     <a class="ss-card ss-card-cta" href="/troubleshooting/">
       <div class="ss-card-body">
-        <span class="ss-cta-kicker">Начать отсюда</span>
         <strong>Не работает подключение</strong>
         <small>Пошаговая проверка: интернет, статус сервера, Авторежим, смена локации и доп. параметры</small>
       </div>
@@ -47,7 +50,6 @@ const { isAutoDetected } = usePlatform()
           <strong>Низкая скорость</strong>
           <small>Зарубежные локации, Умная локация и настройка моста</small>
         </div>
-        <span class="ss-card-arrow" aria-hidden="true">›</span>
       </a>
 
       <a class="ss-card" href="/ping/">
@@ -58,7 +60,6 @@ const { isAutoDetected } = usePlatform()
           <strong>Высокий пинг</strong>
           <small>Разница GET и TCP, как правильно измерить задержку</small>
         </div>
-        <span class="ss-card-arrow" aria-hidden="true">›</span>
       </a>
     </div>
 
@@ -105,7 +106,6 @@ const { isAutoDetected } = usePlatform()
           <strong>Радар доступности</strong>
           <small>Какие протоколы и локации работают у вашего оператора</small>
         </div>
-        <span class="ss-card-arrow" aria-hidden="true">›</span>
       </a>
 
       <a class="ss-card" href="/tun0/">
@@ -116,7 +116,6 @@ const { isAutoDetected } = usePlatform()
           <strong>Что такое tun0?</strong>
           <small>Сетевой интерфейс клиента и исключения для приложений</small>
         </div>
-        <span class="ss-card-arrow" aria-hidden="true">›</span>
       </a>
     </div>
 
@@ -130,7 +129,6 @@ const { isAutoDetected } = usePlatform()
           <strong>Поддержка</strong>
           <small>Чек-лист перед обращением, внутренний ID и каналы связи (10:00–22:00 МСК)</small>
         </div>
-        <span class="ss-card-arrow" aria-hidden="true">›</span>
       </a>
 
       <a class="ss-card" href="/about/">
@@ -141,7 +139,6 @@ const { isAutoDetected } = usePlatform()
           <strong>О базе знаний</strong>
           <small>Отказ от ответственности, авторство и заметки по актуальности</small>
         </div>
-        <span class="ss-card-arrow" aria-hidden="true">›</span>
       </a>
     </div>
   </div>
@@ -183,6 +180,23 @@ const { isAutoDetected } = usePlatform()
   color: var(--vp-c-text-2);
 }
 
+.ss-fn-ref {
+  display: inline-block;
+  margin-left: 1px;
+  color: var(--ss-amber);
+  font-size: 0.8em;
+  font-weight: 800;
+  line-height: 1;
+  vertical-align: super;
+  text-decoration: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.ss-fn-ref:hover {
+  opacity: 0.8;
+  transform: scale(1.15);
+}
+
 .ss-hero-os {
   display: flex;
   flex-wrap: wrap;
@@ -213,6 +227,21 @@ const { isAutoDetected } = usePlatform()
   font-size: 13.5px;
   line-height: 1.55;
   color: var(--vp-c-text-1);
+  scroll-margin-top: 84px;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.ss-disclaimer:target {
+  border-color: var(--ss-amber);
+  box-shadow: 0 0 0 3px var(--ss-amber-soft);
+}
+
+.ss-fn-mark {
+  display: inline-block;
+  margin-right: 1px;
+  font-size: 0.9em;
+  line-height: 1;
+  vertical-align: 0.12em;
 }
 
 .ss-disclaimer strong {
@@ -342,16 +371,6 @@ const { isAutoDetected } = usePlatform()
 .ss-card-cta:hover {
   background: var(--ss-cta-bg-hover);
   border-color: var(--ss-cta-bg-hover);
-}
-
-.ss-cta-kicker {
-  display: inline-block;
-  margin-bottom: 4px;
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  opacity: 0.85;
 }
 
 .ss-card-cta strong {

@@ -79,6 +79,13 @@
   --ss-red-soft: rgba(230, 70, 70, 0.12);
 }
 
+/* Keep tablet "Разделы" bar height consistent when a page has no outline dropdown */
+@media (min-width: 768px) and (max-width: 959px) {
+  #app .VPLocalNav .menu {
+    padding: 12px 32px 11px;
+  }
+}
+
 /* Clean thin sidebar scrollbar (only visible on hover when viewport is short) */
 #app .VPSidebar {
   scrollbar-width: thin;

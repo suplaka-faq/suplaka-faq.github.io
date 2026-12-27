@@ -1,3 +1,4 @@
+import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vitepress'
 import { SITE_META } from './site-meta.mjs'
 
@@ -35,6 +36,25 @@ export default defineConfig({
   cleanUrls: true,
   appearance: 'dark',
   lastUpdated: false,
+
+  vite: {
+    resolve: {
+      alias: [
+        {
+          find: /^.*\/VPNavBarSearch\.vue$/,
+          replacement: fileURLToPath(
+            new URL('./theme/components/VPNavBarSearch.vue', import.meta.url),
+          ),
+        },
+        {
+          find: /^.*\/VPLocalNavOutlineDropdown\.vue$/,
+          replacement: fileURLToPath(
+            new URL('./theme/components/VPLocalNavOutlineDropdown.vue', import.meta.url),
+          ),
+        },
+      ],
+    },
+  },
 
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
@@ -163,7 +183,6 @@ export default defineConfig({
     lightModeSwitchTitle: 'Переключить на светлую тему',
     darkModeSwitchTitle: 'Переключить на тёмную тему',
     sidebarMenuLabel: 'Разделы',
-    returnToTopLabel: 'Наверх',
     externalLinkIcon: true,
 
     search: {
