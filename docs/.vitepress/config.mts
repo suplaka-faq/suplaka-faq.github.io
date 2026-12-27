@@ -169,6 +169,7 @@ export default defineConfig({
         text: 'Справка',
         items: [
           { text: 'Официальное приложение', link: '/app/' },
+          { text: 'Лимит 50 ГБ на трафик', link: '/traffic-limit/' },
           { text: 'Радар доступности', link: '/radar/' },
           { text: 'Что такое tun0?', link: '/tun0/' },
         ],
