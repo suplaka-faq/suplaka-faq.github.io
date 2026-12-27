@@ -1,0 +1,25 @@
+{
+  "name": "ss-community-guide",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Unofficial community knowledge base",
+  "scripts": {
+    "images:optimize": "node scripts/optimize-images.mjs",
+    "og:generate": "node scripts/generate-og.mjs",
+    "audit:pre": "node scripts/audit-pre.mjs",
+    "audit:post": "node scripts/audit-post.mjs",
+    "audit:site": "node scripts/audit-pre.mjs && node scripts/audit-post.mjs",
+    "dev": "vitepress dev docs",
+    "build": "node scripts/generate-og.mjs && vitepress build docs && node scripts/scrub-dist-images.mjs",
+    "preview": "vitepress preview docs"
+  },
+  "devDependencies": {
+    "@expo-google-fonts/onest": "^0.4.2",
+    "@fontsource-variable/onest": "^5.2.5",
+    "@resvg/resvg-js": "^2.6.2",
+    "gray-matter": "^4.0.3",
+    "sharp": "^0.35.6",
+    "vitepress": "^1.6.3"
+  }
+}

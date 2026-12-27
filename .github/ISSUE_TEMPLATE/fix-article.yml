@@ -1,0 +1,46 @@
+name: Сообщить об ошибке или неактуальной инструкции
+description: Укажите, что устарело в статье, или прикрепите новый скриншот (знание Markdown не требуется)
+title: "[Правка]: "
+labels: ["content-update"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Важно:** это **не** официальная поддержка StealthSurf. По вопросам неработающего подключения, аккаунта или оплаты пишите в [официальную поддержку](https://to.stealthsurf.io/support).
+        > Сюда — только правки и обновления для самой базы знаний.
+
+  - type: dropdown
+    id: section
+    attributes:
+      label: Какой раздел нужно обновить?
+      options:
+        - Главная страница
+        - Не работает подключение (/troubleshooting/)
+        - Низкая скорость (/speed/)
+        - Высокий пинг (/ping/)
+        - Инструменты разработчика (/dev-tools/)
+        - Промежуточный сервер (/routing/)
+        - Отличие конфигов (/configs/)
+        - Радар доступности (/radar/)
+        - Что такое tun0? (/tun0/)
+        - Поддержка (/support/)
+        - О базе знаний (/about/)
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Что изменилось или написано неверно?
+      description: Опишите, что сейчас устарело и как должно быть правильно.
+      placeholder: "Например: в новой версии консоли кнопка «Настроить» переименована в ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Новый скриншот (если нужен)
+      description: Можно просто вставить картинку сюда (Ctrl+V). Перед отправкой замажьте свой Внутренний ID, почту и адреса подписок!
+    validations:
+      required: false

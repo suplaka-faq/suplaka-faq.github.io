@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Не работает подключение / вопрос по аккаунту (официальная поддержка)
+    url: https://to.stealthsurf.io/support
+    about: Этот репозиторий — НЕ поддержка StealthSurf. По вопросам тарифов, оплаты и работы серверов обращайтесь в официальную поддержку.
+  - name: Проверить статус серверов
+    url: https://to.stealthsurf.io/status
+    about: Официальная страница статуса серверов StealthSurf.

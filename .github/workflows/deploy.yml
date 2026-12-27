@@ -1,0 +1,135 @@
+name: Deploy Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Run pre-build security & content audit
+        run: node scripts/audit-pre.mjs
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build site
+        env:
+          SITE_URL: https://${{ github.repository_owner }}.github.io
+        run: npm run build
+
+      - name: Run strict post-build audit before publish
+        env:
+          SITE_URL: https://${{ github.repository_owner }}.github.io
+          STRICT_RELEASE: "1"
+        run: npm run audit:post
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/.vitepress/dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  # Опциональное авто-зеркало на Codeberg Pages (разделено на 2 джобы ради изоляции секрета).
+  # Включается, если заданы Variable CODEBERG_USER и Secret CODEBERG_TOKEN (в Environment `codeberg-mirror`).
+  build-codeberg:
+    needs: deploy
+    if: ${{ vars.CODEBERG_USER != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Run pre-build security & content audit
+        run: node scripts/audit-pre.mjs
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build for Codeberg Pages URL
+        env:
+          SITE_URL: https://${{ vars.CODEBERG_USER }}.codeberg.page
+        run: npm run build
+
+      - name: Run strict post-build audit for Codeberg build
+        env:
+          SITE_URL: https://${{ vars.CODEBERG_USER }}.codeberg.page
+          STRICT_RELEASE: "1"
+        run: npm run audit:post
+
+      - name: Upload Codeberg dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: codeberg-dist
+          path: docs/.vitepress/dist
+          retention-days: 1
+
+  push-codeberg:
+    needs: build-codeberg
+    if: ${{ vars.CODEBERG_USER != '' }}
+    environment: codeberg-mirror
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Codeberg dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: codeberg-dist
+          path: dist
+
+      - name: Push static dist to Codeberg pages repo
+        env:
+          CODEBERG_USER: ${{ vars.CODEBERG_USER }}
+          CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${CODEBERG_TOKEN:-}" ]; then
+            echo "CODEBERG_TOKEN secret is not set; skipping mirror push."
+            exit 0
+          fi
+          rm -f dist/.domains dist/CNAME
+          cd dist
+          git init -b main
+          git config user.name "guide-bot"
+          git config user.email "guide-bot@users.noreply.codeberg.org"
+          git add -A
+          git commit -m "Sync static build from main"
+          AUTH_B64=$(printf '%s:%s' "$CODEBERG_USER" "$CODEBERG_TOKEN" | base64 -w 0)
+          git -c "http.extraheader=Authorization: Basic ${AUTH_B64}" push --force "https://codeberg.org/${CODEBERG_USER}/pages.git" main

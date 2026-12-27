@@ -1,0 +1,78 @@
+name: PR Check
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Run pre-build security & content audit (before npm ci / build)
+        run: node scripts/audit-pre.mjs
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build site and OG cards
+        env:
+          SITE_URL: https://${{ github.repository_owner }}.github.io
+        run: npm run build
+
+      - name: Run post-build audit
+        run: npm run audit:post
+
+      - name: Check sensitive file changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          CHANGED=$(git -c core.quotePath=false diff --name-only "${BASE_SHA}...${HEAD_SHA}")
+          SENSITIVE=$(printf '%s\n' "$CHANGED" | grep -Ev '^docs/([^/]+/)*[^/]+\.md$|^docs/public/images/.+\.webp$' | grep -v '^$' || true)
+
+          {
+            echo "### Изменённые файлы в PR"
+            echo '~~~~text'
+            printf '%s\n' "$CHANGED" | tr '`' "'"
+            echo '~~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "$SENSITIVE" ]; then
+            {
+              echo ""
+              echo "> [!WARNING]"
+              echo "> **Затронуты файлы вне обычных статей и скриншотов.** Требуется ревью администраторов:"
+              echo '~~~~text'
+              printf '%s\n' "$SENSITIVE" | tr '`' "'"
+              echo '~~~~'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload preview artifact (dist + OG cards)
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-preview
+          path: docs/.vitepress/dist
+          retention-days: 7

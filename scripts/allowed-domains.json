@@ -1,0 +1,17 @@
+{
+  "description": "Доверенные внешние URL-префиксы, разрешённые в статьях базы знаний. Новые ресурсы требуют явного добавления мейнтейнером (защита от фишинга).",
+  "allowedPrefixes": [
+    "https://stealthsurf.io/apps",
+    "https://console.stealthsurf.io",
+    "https://to.stealthsurf.io/status",
+    "https://to.stealthsurf.io/support",
+    "https://to.stealthsurf.io/support_vk",
+    "https://to.stealthsurf.io/support_max",
+    "https://radar.stealthsurf.io",
+    "https://downdetector.com",
+    "https://detector404.ru",
+    "https://yandex.ru/internet",
+    "https://www.speedtest.net/ru",
+    "https://speed.cloudflare.com"
+  ]
+}

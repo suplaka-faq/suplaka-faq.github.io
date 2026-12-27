@@ -1,0 +1,25 @@
+name: Предложить новый раздел в FAQ
+description: Предложить частый вопрос из чата, которого ещё нет в базе знаний
+title: "[Новый раздел]: "
+labels: ["new-topic"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Важно:** это форма для предложений по развитию базы знаний, а не техподдержка.
+
+  - type: input
+    id: topic
+    attributes:
+      label: Название вопроса / темы
+      placeholder: "Например: Как настроить клиент на роутере / Как перенести подписку"
+    validations:
+      required: true
+
+  - type: textarea
+    id: draft
+    attributes:
+      label: Черновик ответа или ключевые шаги
+      description: Напишите хотя бы тезисно, что должно быть в статье (используйте нейтральные термины «подключение», «клиент», «сервис», «туннель»).
+    validations:
+      required: true
