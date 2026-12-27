@@ -35,7 +35,7 @@ const { isAutoDetected } = usePlatform()
     <a class="ss-card ss-card-cta" href="/troubleshooting/">
       <div class="ss-card-body">
         <strong>Не работает подключение</strong>
-        <small>Пошаговая проверка: интернет, статус сервера, Авторежим, смена локации и доп. параметры</small>
+        <small>Проверка интернета и статуса сервера, Авторежим, Радар и ручная настройка конфига</small>
       </div>
       <span class="ss-card-arrow" aria-hidden="true">→</span>
     </a>

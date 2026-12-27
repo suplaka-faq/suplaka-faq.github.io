@@ -79,6 +79,19 @@
   --ss-red-soft: rgba(230, 70, 70, 0.12);
 }
 
+/* Keep mobile/tablet sidebar drawer neatly below the "Разделы" bar */
+@media (max-width: 959px) {
+  #app .VPSidebar {
+    top: var(--ss-drawer-top, 0px);
+    padding: 20px 24px 48px;
+    border-right: 1px solid var(--vp-c-divider);
+  }
+
+  #app .VPBackdrop {
+    top: var(--ss-drawer-top, 0px);
+  }
+}
+
 /* Keep tablet "Разделы" bar height consistent when a page has no outline dropdown */
 @media (min-width: 768px) and (max-width: 959px) {
   #app .VPLocalNav .menu {

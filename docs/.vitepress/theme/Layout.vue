@@ -10,6 +10,26 @@ import { initPlatform } from './composables/usePlatform'
 const { Layout } = DefaultTheme
 const toastText = ref('')
 let toastTimer: ReturnType<typeof setTimeout> | undefined
+let sidebarObserver: MutationObserver | undefined
+
+function updateDrawerTop() {
+  const localNav = document.querySelector('.VPLocalNav') as HTMLElement | null
+  const top = localNav ? Math.max(0, Math.round(localNav.getBoundingClientRect().bottom)) : 0
+  document.documentElement.style.setProperty('--ss-drawer-top', `${top}px`)
+}
+
+function handleLocalNavToggle(event: MouseEvent) {
+  const target = event.target as HTMLElement | null
+  if (!target?.closest('.VPLocalNav .menu')) return
+  updateDrawerTop()
+  const sidebar = document.querySelector('.VPSidebar.open')
+  if (sidebar) {
+    event.preventDefault()
+    event.stopPropagation()
+    const backdrop = document.querySelector('.VPBackdrop') as HTMLElement | null
+    backdrop?.click()
+  }
+}
 
 function showToast(msg: string) {
   toastText.value = msg
@@ -35,11 +55,25 @@ async function handleAnchorClick(event: MouseEvent) {
 
 onMounted(() => {
   initPlatform()
+  updateDrawerTop()
   document.addEventListener('click', handleAnchorClick)
+  document.addEventListener('click', handleLocalNavToggle, { capture: true })
+  window.addEventListener('resize', updateDrawerTop, { passive: true })
+  window.addEventListener('scroll', updateDrawerTop, { passive: true })
+
+  const sidebar = document.querySelector('.VPSidebar')
+  if (sidebar) {
+    sidebarObserver = new MutationObserver(updateDrawerTop)
+    sidebarObserver.observe(sidebar, { attributes: true, attributeFilter: ['class'] })
+  }
 })
 
 onUnmounted(() => {
   document.removeEventListener('click', handleAnchorClick)
+  document.removeEventListener('click', handleLocalNavToggle, { capture: true })
+  window.removeEventListener('resize', updateDrawerTop)
+  window.removeEventListener('scroll', updateDrawerTop)
+  sidebarObserver?.disconnect()
 })
 </script>
 

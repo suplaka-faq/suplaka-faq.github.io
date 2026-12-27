@@ -52,6 +52,12 @@ export default defineConfig({
             new URL('./theme/components/VPLocalNavOutlineDropdown.vue', import.meta.url),
           ),
         },
+        {
+          find: /^.*\/VPNavBarHamburger\.vue$/,
+          replacement: fileURLToPath(
+            new URL('./theme/components/VPNavBarHamburger.vue', import.meta.url),
+          ),
+        },
       ],
     },
   },
