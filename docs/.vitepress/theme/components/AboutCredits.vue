@@ -1,5 +1,9 @@
 <script setup lang="ts">
+import { withBase } from 'vitepress'
 import { SITE_META } from '../../site-meta.mjs'
+
+const editorUrl = withBase('/editor/')
+const newArticleUrl = withBase('/editor/?new=1')
 
 const issueNewTopicUrl = SITE_META.repoUrl
   ? `${SITE_META.repoUrl}/issues/new?template=new-topic.yml`
@@ -28,24 +32,26 @@ const contributingUrl = SITE_META.repoUrl
       </p>
     </div>
 
-    <div v-if="SITE_META.repoUrl" class="ss-about-actions">
-      <a
-        :href="contributingUrl"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="ss-about-btn is-primary"
-      >
-        Как внести правку
+    <div class="ss-about-actions">
+      <a :href="editorUrl" class="ss-about-btn is-primary">
+        Открыть редактор
       </a>
-      <a
-        :href="issueNewTopicUrl"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="ss-about-btn"
-      >
-        Предложить новый раздел
+      <a :href="newArticleUrl" class="ss-about-btn">
+        Новая статья
       </a>
     </div>
+
+    <p class="ss-about-note">
+      Поправить существующую страницу можно также через кнопку
+      <strong>«Предложить правку этой страницы»</strong> внизу любой статьи.
+      Для быстрых замечаний без правки текста есть форма
+      <strong>«Сообщить об ошибке»</strong><template v-if="SITE_META.repoUrl">,
+      для идеи без готового текста —
+      <a :href="issueNewTopicUrl" target="_blank" rel="noopener noreferrer">предложение нового раздела</a>,
+      а правила и ручной способ описаны в
+      <a :href="contributingUrl" target="_blank" rel="noopener noreferrer">руководстве для участников</a></template>.
+      Все изменения перед публикацией проходят автопроверку и ревью.
+    </p>
   </div>
 </template>
 
@@ -55,6 +61,11 @@ const contributingUrl = SITE_META.repoUrl
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 16px;
+}
+
+.ss-about-note {
+  margin-top: 16px;
+  margin-bottom: 0;
 }
 
 .ss-about-btn {
