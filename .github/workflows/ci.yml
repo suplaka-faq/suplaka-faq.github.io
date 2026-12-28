@@ -47,6 +47,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         shell: bash
         run: |
           CHANGED=$(git -c core.quotePath=false diff --name-only "${BASE_SHA}...${HEAD_SHA}")
@@ -55,6 +56,10 @@ jobs:
           SENSITIVE=$(printf '%s\n%s\n' "$SENSITIVE" "$NON_CONTENT" | grep -v '^$' | sort -u || true)
 
           {
+            echo "### Предпросмотр статьи в редакторе"
+            echo ""
+            echo "[Открыть PR #${PR_NUMBER} в визуальном редакторе →](https://suplaka-faq.github.io/editor/?pr=${PR_NUMBER})"
+            echo ""
             echo "### Изменённые файлы в PR"
             echo '~~~~text'
             printf '%s\n' "$CHANGED" | tr '`' "'"

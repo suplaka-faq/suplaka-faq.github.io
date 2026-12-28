@@ -248,7 +248,7 @@ export function buildGitHubWebSubmitUrl(options: {
     `&message=${encodeURIComponent(`docs: новая статья ${options.slug}`)}`
 
   const encodedValue = encodeURIComponent(options.articleContent)
-  if (encodedValue.length <= 4500) {
+  if (encodedValue.length <= 6500) {
     return {
       url: `${base}&value=${encodedValue}`,
       prefilled: true,
@@ -442,4 +442,236 @@ export async function createPullRequestWithToken(options: {
   })
 
   return { prUrl: pr.html_url as string, branch }
+}
+
+export function parsePrNumber(raw: string): number | null {
+  const s = String(raw || '').trim()
+  if (!s) return null
+  const numMatch = s.match(/^#?(\d+)$/)
+  if (numMatch) {
+    const n = Number(numMatch[1])
+    return Number.isInteger(n) && n > 0 ? n : null
+  }
+  const urlMatch = s.match(/\/pull\/(\d+)(?:[/?#]|$)/i)
+  if (urlMatch) {
+    const n = Number(urlMatch[1])
+    return Number.isInteger(n) && n > 0 ? n : null
+  }
+  return null
+}
+
+export function hasWebpMagic(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  )
+}
+
+export function base64ToBytes(b64: string): Uint8Array {
+  const clean = b64.replace(/[\r\n\s]/g, '')
+  const binary = atob(clean)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return bytes
+}
+
+export function base64ToUtf8(b64: string): string {
+  return new TextDecoder('utf-8').decode(base64ToBytes(b64))
+}
+
+export interface LoadedPrArticle {
+  slug: string
+  path: string
+  status: string
+  parsed: ParsedGptResult
+}
+
+export interface LoadedPrPreview {
+  number: number
+  title: string
+  author: string
+  state: string
+  htmlUrl: string
+  articles: LoadedPrArticle[]
+  images: PendingImage[]
+  touchedCatalog: boolean
+  catalogData: CatalogData | null
+}
+
+async function ghPublicFetch(url: string, token?: string) {
+  const headers: Record<string, string> = {
+    Accept: 'application/vnd.github+json',
+  }
+  if (token && token.trim()) {
+    headers.Authorization = `Bearer ${token.trim()}`
+  }
+  const res = await fetch(url, { headers })
+  if (!res.ok) {
+    if (res.status === 404) {
+      throw new Error('NOT_FOUND')
+    }
+    if (res.status === 403 || res.status === 429) {
+      throw new Error('RATE_LIMIT')
+    }
+    const errText = await res.text().catch(() => '')
+    throw new Error(`GitHub API ${res.status}: ${errText.slice(0, 180) || res.statusText}`)
+  }
+  return res.json()
+}
+
+async function fetchBlobBase64(apiBase: string, file: { sha?: string; contents_url?: string }, token?: string): Promise<string> {
+  if (file.sha) {
+    try {
+      const blob = await ghPublicFetch(`${apiBase}/git/blobs/${encodeURIComponent(file.sha)}`, token)
+      if (typeof blob?.content === 'string') return blob.content
+    } catch (err) {
+      if ((err as Error).message === 'RATE_LIMIT') throw err
+      // Fallback to contents_url below
+    }
+  }
+  if (file.contents_url) {
+    const contentData = await ghPublicFetch(file.contents_url, token)
+    if (typeof contentData?.content === 'string') return contentData.content
+  }
+  throw new Error('Не удалось загрузить содержимое файла из GitHub API.')
+}
+
+export async function fetchPullRequestForPreview(options: {
+  repoUrl: string
+  prNumber: number
+  token?: string
+}): Promise<LoadedPrPreview> {
+  const { owner, repo } = parseRepoSlug(options.repoUrl)
+  const apiBase = `https://api.github.com/repos/${owner}/${repo}`
+  const prNumber = options.prNumber
+  const token = options.token
+
+  let prData: {
+    number: number
+    title: string
+    state: string
+    html_url: string
+    user?: { login?: string }
+  }
+  try {
+    prData = await ghPublicFetch(`${apiBase}/pulls/${prNumber}`, token)
+  } catch (err) {
+    const msg = (err as Error).message
+    if (msg === 'NOT_FOUND') throw new Error(`PR #${prNumber} не найден в репозитории.`)
+    if (msg === 'RATE_LIMIT') {
+      throw new Error('Превышен лимит анонимных запросов GitHub API (60/час). Сохраните токен в блоке «Для мейнтейнеров».')
+    }
+    throw err
+  }
+
+  let files: Array<{
+    filename: string
+    status: string
+    sha?: string
+    contents_url?: string
+  }>
+  try {
+    files = await ghPublicFetch(`${apiBase}/pulls/${prNumber}/files?per_page=100`, token)
+  } catch (err) {
+    const msg = (err as Error).message
+    if (msg === 'RATE_LIMIT') {
+      throw new Error('Превышен лимит анонимных запросов GitHub API (60/час). Сохраните токен в блоке «Для мейнтейнеров».')
+    }
+    throw err
+  }
+
+  const articles: LoadedPrArticle[] = []
+  const images: PendingImage[] = []
+  let touchedCatalog = false
+  let catalogData: CatalogData | null = null
+
+  for (const file of files) {
+    if (file.status === 'removed') continue
+
+    const articleMatch = file.filename.match(/^docs\/([a-z0-9-]+)\/index\.md$/)
+    if (articleMatch && articleMatch[1] !== 'editor') {
+      const b64 = await fetchBlobBase64(apiBase, file, token)
+      const rawText = base64ToUtf8(b64)
+      articles.push({
+        slug: articleMatch[1],
+        path: file.filename,
+        status: file.status,
+        parsed: parseGptPaste(rawText),
+      })
+      continue
+    }
+
+    const imgMatch = file.filename.match(/^docs\/public\/images\/([a-z0-9-]+)\/([^/]+\.webp)$/i)
+    if (imgMatch) {
+      try {
+        const b64 = await fetchBlobBase64(apiBase, file, token)
+        const bytes = base64ToBytes(b64)
+        if (bytes.length > 500 * 1024 || !hasWebpMagic(bytes)) continue
+        const copy = new Uint8Array(bytes.byteLength)
+        copy.set(bytes)
+        const blob = new Blob([copy], { type: 'image/webp' })
+        let width = 0
+        let height = 0
+        try {
+          const bmp = await createImageBitmap(blob)
+          width = bmp.width
+          height = bmp.height
+          bmp.close()
+        } catch {
+          // Ignore dimension probe failures
+        }
+        const previewUrl = URL.createObjectURL(blob)
+        images.push({
+          id: `pr-${prNumber}-${imgMatch[1]}-${imgMatch[2]}`,
+          fileName: imgMatch[2],
+          webPath: `/images/${imgMatch[1]}/${imgMatch[2]}`,
+          diskPath: file.filename,
+          bytes,
+          sizeBytes: bytes.length,
+          width,
+          height,
+          previewUrl,
+        })
+      } catch {
+        // Skip unreadable image blobs
+      }
+      continue
+    }
+
+    if (file.filename === 'docs/catalog.json') {
+      touchedCatalog = true
+      try {
+        const b64 = await fetchBlobBase64(apiBase, file, token)
+        catalogData = JSON.parse(base64ToUtf8(b64)) as CatalogData
+      } catch {
+        catalogData = null
+      }
+    }
+  }
+
+  if (articles.length === 0) {
+    for (const img of images) URL.revokeObjectURL(img.previewUrl)
+    throw new Error(`В PR #${prNumber} нет изменённых статей docs/<slug>/index.md.`)
+  }
+
+  return {
+    number: prData.number,
+    title: prData.title || `PR #${prNumber}`,
+    author: prData.user?.login || 'unknown',
+    state: prData.state || 'open',
+    htmlUrl: prData.html_url,
+    articles,
+    images,
+    touchedCatalog,
+    catalogData,
+  }
 }

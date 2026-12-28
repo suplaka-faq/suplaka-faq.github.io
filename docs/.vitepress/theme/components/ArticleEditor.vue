@@ -21,12 +21,16 @@ import {
   convertImageToWebp,
   createPullRequestWithToken,
   downloadBinaryFile,
+  downloadTextFile,
+  fetchPullRequestForPreview,
   parseGptPaste,
+  parsePrNumber,
   pickLocalProjectDir,
   saveChangesLocally,
   transliterateSlug,
   type CatalogData,
   type FsDirHandle,
+  type LoadedPrPreview,
   type PendingImage,
 } from '../editor/storage'
 
@@ -40,6 +44,7 @@ interface EditorArticle {
 }
 
 const TOKEN_STORAGE_KEY = 'ss-editor-gh-token'
+const GUIDE_DISMISSED_KEY = 'ss-editor-guide-dismissed'
 const MAX_UNDO_STEPS = 30
 
 const ICON_OPTIONS = [
@@ -128,6 +133,14 @@ const isConvertingImage = ref(false)
 const isSaving = ref(false)
 const isLocalhost = ref(false)
 const ghWebOpened = ref(false)
+const ghWebPrefilled = ref(false)
+const guideOpen = ref(true)
+const activePr = ref<LoadedPrPreview | null>(null)
+const activePrArticleIndex = ref(0)
+const prCompareMode = ref<'after' | 'before'>('after')
+const prInput = ref('')
+const isLoadingPr = ref(false)
+let suppressKeyWatch = false
 const toastText = ref('')
 const statusBanner = ref<{ kind: 'ok' | 'err'; text: string; url?: string } | null>(null)
 let toastTimer: ReturnType<typeof setTimeout> | undefined
@@ -147,6 +160,7 @@ const pendingImages = ref<PendingImage[]>([])
 
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
+const mdFileInputRef = ref<HTMLInputElement | null>(null)
 const gptMenuRef = ref<HTMLElement | null>(null)
 const insertMenuRef = ref<HTMLElement | null>(null)
 
@@ -208,16 +222,26 @@ function onDocumentKeydown(e: KeyboardEvent) {
   }
 }
 
-function revokeAllPendingImages() {
+function revokeAllPendingImages(forceAll = false) {
+  const prUrls = !forceAll && activePr.value
+    ? new Set(activePr.value.images.map((i) => i.previewUrl))
+    : new Set<string>()
   for (const img of pendingImages.value) {
-    URL.revokeObjectURL(img.previewUrl)
+    if (!prUrls.has(img.previewUrl)) {
+      URL.revokeObjectURL(img.previewUrl)
+    }
+  }
+  if (forceAll && activePr.value) {
+    for (const img of activePr.value.images) {
+      URL.revokeObjectURL(img.previewUrl)
+    }
   }
   pendingImages.value = []
 }
 
-function findCatalogLocation(articleSlug: string) {
-  for (let gi = 0; gi < initialCatalog.groups.length; gi++) {
-    const group = initialCatalog.groups[gi]
+function findCatalogLocation(articleSlug: string, sourceCatalog: CatalogData = initialCatalog) {
+  for (let gi = 0; gi < sourceCatalog.groups.length; gi++) {
+    const group = sourceCatalog.groups[gi]
     const item = group.items.find((it) => it.slug === articleSlug)
     if (item) {
       return { groupIndex: gi, item }
@@ -235,6 +259,7 @@ function loadArticleByKey(key: string) {
   statusBanner.value = null
   issuesOpen.value = false
   ghWebOpened.value = false
+  ghWebPrefilled.value = false
   closeAllMenus()
   undoStack.value = []
   revokeAllPendingImages()
@@ -285,6 +310,15 @@ function loadArticleByKey(key: string) {
 }
 
 watch(selectedKey, (nextKey) => {
+  if (suppressKeyWatch) {
+    suppressKeyWatch = false
+    return
+  }
+  if (activePr.value) {
+    revokeAllPendingImages(true)
+    activePr.value = null
+    prCompareMode.value = 'after'
+  }
   loadArticleByKey(nextKey)
 })
 
@@ -293,6 +327,187 @@ watch(title, (val) => {
     slug.value = transliterateSlug(val)
   }
 })
+
+function applyPrArticle(index: number) {
+  const pr = activePr.value
+  if (!pr || !pr.articles[index]) return
+  activePrArticleIndex.value = index
+  prCompareMode.value = 'after'
+  undoStack.value = []
+  issuesOpen.value = false
+  closeAllMenus()
+
+  const art = pr.articles[index]
+  const parsed = art.parsed
+  const existing = allArticles.find((a) => a.slug === art.slug)
+
+  if (existing && selectedKey.value !== existing.slug) {
+    suppressKeyWatch = true
+    selectedKey.value = existing.slug
+  } else if (!existing && selectedKey.value !== '__new__') {
+    suppressKeyWatch = true
+    selectedKey.value = '__new__'
+  }
+
+  slug.value = art.slug
+  slugTouched.value = true
+  title.value = parsed.title || existing?.title || art.slug
+  ogTitle.value = parsed.ogTitle || existing?.ogTitle || ''
+  description.value = parsed.description || existing?.description || ''
+  ogCategory.value =
+    parsed.ogCategory && (ALLOWED_CATEGORIES as readonly string[]).includes(parsed.ogCategory)
+      ? parsed.ogCategory
+      : existing?.ogCategory || 'Справка'
+  body.value = parsed.body
+  originalBody.value = parsed.body
+  metaOpen.value = false
+
+  const catSource = pr.catalogData || initialCatalog
+  const loc = findCatalogLocation(art.slug, catSource)
+  if (loc) {
+    catalogGroupIndex.value = Math.min(loc.groupIndex, Math.max(0, initialCatalog.groups.length - 1))
+    catalogTitle.value = loc.item.title
+    catalogDescription.value = loc.item.description
+    catalogIcon.value = loc.item.icon || 'info'
+  }
+
+  pendingImages.value = pr.images.filter((img) => img.webPath.startsWith(`/images/${art.slug}/`))
+}
+
+async function loadPrPreview(prNumber: number) {
+  if (isLoadingPr.value) return
+  isLoadingPr.value = true
+  statusBanner.value = null
+  try {
+    const loaded = await fetchPullRequestForPreview({
+      repoUrl,
+      prNumber,
+      token: savedToken.value || undefined,
+    })
+    revokeAllPendingImages(true)
+    activePr.value = loaded
+    prInput.value = String(prNumber)
+    applyPrArticle(0)
+    connectModalOpen.value = false
+    if (window.innerWidth <= 1024) {
+      activeMobileTab.value = 'preview'
+    }
+    const extra = loaded.images.length ? `, картинок: ${loaded.images.length}` : ''
+    statusBanner.value = {
+      kind: 'ok',
+      text: `Загружен PR #${loaded.number}: «${loaded.title}» (${loaded.articles.length} ст.${extra}).`,
+      url: loaded.htmlUrl,
+    }
+    showToast(`PR #${loaded.number} открыт в превью`)
+  } catch (err) {
+    statusBanner.value = {
+      kind: 'err',
+      text: (err as Error).message || 'Не удалось загрузить PR.',
+    }
+  } finally {
+    isLoadingPr.value = false
+  }
+}
+
+async function handleOpenPrFromInput() {
+  const num = parsePrNumber(prInput.value)
+  if (!num) {
+    statusBanner.value = {
+      kind: 'err',
+      text: 'Укажите номер PR (например, 12) или полную ссылку на Pull Request.',
+    }
+    return
+  }
+  await loadPrPreview(num)
+}
+
+function exitPrPreview() {
+  revokeAllPendingImages(true)
+  activePr.value = null
+  prCompareMode.value = 'after'
+  prInput.value = ''
+  try {
+    const url = new URL(window.location.href)
+    if (url.searchParams.has('pr')) {
+      url.searchParams.delete('pr')
+      window.history.replaceState({}, '', url.pathname + (url.search || ''))
+    }
+  } catch {
+    // Ignore history API errors
+  }
+  loadArticleByKey(selectedKey.value)
+  showToast('Вы вышли из просмотра PR')
+}
+
+async function loadMarkdownFile(file: File) {
+  try {
+    const text = await file.text()
+    const parsed = parseGptPaste(text)
+    if (activePr.value) {
+      revokeAllPendingImages(true)
+      activePr.value = null
+      prCompareMode.value = 'after'
+    }
+    pushUndoSnapshot()
+    if (parsed.title) title.value = parsed.title
+    if (parsed.ogTitle) ogTitle.value = parsed.ogTitle
+    if (parsed.description) description.value = parsed.description
+    if (parsed.ogCategory && (ALLOWED_CATEGORIES as readonly string[]).includes(parsed.ogCategory)) {
+      ogCategory.value = parsed.ogCategory
+      if (isNewArticle.value) {
+        const grpIdx = initialCatalog.groups.findIndex((g) => g.title === parsed.ogCategory)
+        if (grpIdx !== -1) catalogGroupIndex.value = grpIdx
+      }
+    }
+    const baseName = file.name.replace(/\.(md|markdown)$/i, '').toLowerCase()
+    if (isNewArticle.value && !slugTouched.value) {
+      if (baseName && baseName !== 'index' && /^[a-z0-9-]+$/.test(baseName)) {
+        slug.value = baseName
+      } else if (parsed.title) {
+        slug.value = transliterateSlug(parsed.title)
+      }
+    }
+    body.value = parsed.body
+    connectModalOpen.value = false
+    if (window.innerWidth <= 1024) {
+      activeMobileTab.value = 'preview'
+    }
+    showToast(`Файл ${file.name} загружен в редактор`)
+  } catch (err) {
+    statusBanner.value = { kind: 'err', text: `Не удалось прочитать файл: ${(err as Error).message}` }
+  }
+}
+
+function onPickMdClick() {
+  mdFileInputRef.value?.click()
+}
+
+function onMdFileChange(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (file) {
+    loadMarkdownFile(file)
+    input.value = ''
+  }
+}
+
+function dismissGuide() {
+  guideOpen.value = false
+  try {
+    window.localStorage.setItem(GUIDE_DISMISSED_KEY, '1')
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function openGuide() {
+  guideOpen.value = true
+  try {
+    window.localStorage.removeItem(GUIDE_DISMISSED_KEY)
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 // Initial load
 loadArticleByKey(selectedKey.value)
@@ -303,7 +518,27 @@ onMounted(() => {
 
   isLocalhost.value = ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname)
 
+  try {
+    if (window.localStorage.getItem(GUIDE_DISMISSED_KEY) === '1') {
+      guideOpen.value = false
+    }
+    const stored = window.localStorage.getItem(TOKEN_STORAGE_KEY)
+    if (stored) {
+      savedToken.value = stored
+      tokenDraft.value = stored
+    }
+  } catch {
+    // Ignore storage errors
+  }
+
   const params = new URLSearchParams(window.location.search)
+  const prParam = params.get('pr')
+  const prNum = prParam ? parsePrNumber(prParam) : null
+  if (prNum) {
+    loadPrPreview(prNum)
+    return
+  }
+
   if (params.get('new') === '1' || params.get('mode') === 'new') {
     selectedKey.value = '__new__'
   } else {
@@ -313,22 +548,12 @@ onMounted(() => {
       if (found) selectedKey.value = found.slug
     }
   }
-
-  try {
-    const stored = window.localStorage.getItem(TOKEN_STORAGE_KEY)
-    if (stored) {
-      savedToken.value = stored
-      tokenDraft.value = stored
-    }
-  } catch {
-    // Ignore storage errors
-  }
 })
 
 onUnmounted(() => {
   document.removeEventListener('click', onDocumentClick)
   document.removeEventListener('keydown', onDocumentKeydown)
-  revokeAllPendingImages()
+  revokeAllPendingImages(true)
   if (toastTimer) clearTimeout(toastTimer)
 })
 
@@ -372,9 +597,20 @@ watch(
   },
 )
 
-const previewBlocks = computed(() =>
-  parseArticleBlocks(body.value, previewOs.value, pendingPreviewUrls.value),
+const prExistingArticle = computed(() =>
+  activePr.value ? allArticles.find((a) => a.slug === slug.value.trim()) || null : null,
 )
+
+const isViewingBefore = computed(
+  () => Boolean(activePr.value && prCompareMode.value === 'before' && prExistingArticle.value),
+)
+
+const previewBlocks = computed(() => {
+  if (isViewingBefore.value && prExistingArticle.value) {
+    return parseArticleBlocks(prExistingArticle.value.body, previewOs.value, new Map())
+  }
+  return parseArticleBlocks(body.value, previewOs.value, pendingPreviewUrls.value)
+})
 
 const primaryActionLabel = computed(() => {
   if (isSaving.value) return 'Отправка…'
@@ -543,8 +779,16 @@ async function processImageFiles(files: FileList | File[]) {
 
 function onDropFiles(e: DragEvent) {
   isDraggingFile.value = false
-  if (e.dataTransfer?.files?.length) {
-    processImageFiles(e.dataTransfer.files)
+  const files = e.dataTransfer?.files
+  if (!files?.length) return
+  const list = Array.from(files)
+  const mdFile = list.find((f) => /\.(md|markdown)$/i.test(f.name))
+  if (mdFile) {
+    loadMarkdownFile(mdFile)
+  }
+  const images = list.filter((f) => f.type.startsWith('image/'))
+  if (images.length > 0) {
+    processImageFiles(images)
   }
 }
 
@@ -590,16 +834,21 @@ function buildUpdatedCatalogJson(): string | undefined {
 
   const next: CatalogData = JSON.parse(JSON.stringify(initialCatalog))
   let preservedAccent: string | undefined
+  let origGroupIdx = -1
+  let origItemIdx = -1
 
-  for (const group of next.groups) {
-    const idx = group.items.findIndex((it) => it.slug === artSlug)
+  for (let gi = 0; gi < next.groups.length; gi++) {
+    const idx = next.groups[gi].items.findIndex((it) => it.slug === artSlug)
     if (idx !== -1) {
-      preservedAccent = group.items[idx].accent
-      group.items.splice(idx, 1)
+      origGroupIdx = gi
+      origItemIdx = idx
+      preservedAccent = next.groups[gi].items[idx].accent
+      break
     }
   }
 
-  const targetGroup = next.groups[catalogGroupIndex.value] || next.groups[0]
+  const targetGroupIdx = next.groups[catalogGroupIndex.value] ? catalogGroupIndex.value : 0
+  const targetGroup = next.groups[targetGroupIdx]
   const entry: {
     slug: string
     title: string
@@ -615,7 +864,15 @@ function buildUpdatedCatalogJson(): string | undefined {
   if (preservedAccent) {
     entry.accent = preservedAccent
   }
-  targetGroup.items.push(entry)
+
+  if (origGroupIdx === targetGroupIdx && origItemIdx !== -1) {
+    targetGroup.items[origItemIdx] = entry
+  } else {
+    if (origGroupIdx !== -1 && origItemIdx !== -1) {
+      next.groups[origGroupIdx].items.splice(origItemIdx, 1)
+    }
+    targetGroup.items.push(entry)
+  }
 
   const serialized = `${JSON.stringify(next, null, 2)}\n`
   const original = `${JSON.stringify(initialCatalog, null, 2)}\n`
@@ -667,6 +924,14 @@ const catalogHintText = computed(() => {
 function closeSubmitModal() {
   connectModalOpen.value = false
   ghWebOpened.value = false
+  ghWebPrefilled.value = false
+}
+
+function handleDownloadMd() {
+  if (!ensureValidBeforeSave()) return
+  const { artSlug, articleContent } = buildArticlePayload()
+  downloadTextFile(`${artSlug}.md`, articleContent)
+  showToast(`Файл ${artSlug}.md скачан`)
 }
 
 function handleDownloadPendingImages() {
@@ -700,26 +965,23 @@ async function handleSubmitViaGitHubWeb() {
   })
   window.open(url, '_blank', 'noopener,noreferrer')
   ghWebOpened.value = true
+  ghWebPrefilled.value = prefilled
 
   let text: string
   if (isNewArticle.value && prefilled) {
-    text = `Открыта страница создания docs/${artSlug}/index.md на GitHub (${copied ? 'текст также в буфере' : 'текст подставлен'}). Нажмите «Commit changes» для отправки на проверку.`
+    text = `GitHub открыт: файл docs/${artSlug}/index.md уже заполнен. Подтвердите отправку кнопками Commit changes… → Propose changes → Create pull request.`
   } else if (isNewArticle.value) {
     text = copied
-      ? 'Текст скопирован! На открытой странице GitHub вставьте его (Ctrl+V) и нажмите «Commit changes».'
-      : 'Открыта страница создания файла на GitHub. Скопируйте текст статьи вручную, вставьте его и нажмите «Commit changes».'
+      ? 'Текст скопирован! На GitHub вставьте его (Ctrl+V) и нажмите Commit changes… → Propose changes → Create pull request.'
+      : 'GitHub открыт. Скопируйте текст статьи вручную, вставьте его и создайте Pull Request.'
   } else {
     text = copied
-      ? 'Текст скопирован! На открытой странице GitHub нажмите Ctrl+A → Ctrl+V и «Commit changes».'
-      : 'Открыта страница правки файла на GitHub. Скопируйте текст статьи вручную, замените содержимое и нажмите «Commit changes».'
+      ? 'Текст скопирован! На GitHub замените файл (Ctrl+A → Ctrl+V) и нажмите Commit changes… → Propose changes → Create pull request.'
+      : 'GitHub открыт. Скопируйте текст статьи вручную, замените файл и создайте Pull Request.'
   }
 
   statusBanner.value = { kind: 'ok', text }
   showToast(copied ? 'Текст скопирован, GitHub открыт' : 'GitHub открыт')
-
-  if (pendingImages.value.length === 0 && !catalogHintText.value) {
-    connectModalOpen.value = false
-  }
 }
 
 async function handleConnectLocalDir() {
@@ -823,9 +1085,102 @@ async function handlePrimaryAction() {
   <div class="ss-editor">
     <div class="ss-ed-intro">
       <span>Правки и новые статьи попадают на сайт после проверки в GitHub.</span>
-      <a v-if="!isNewArticle && slug" :href="`/${slug}/`" class="ss-ed-intro-link">
-        Открыть статью ↗
-      </a>
+      <div class="ss-ed-intro-actions">
+        <button v-if="!guideOpen" type="button" class="ss-ed-intro-btn" @click="openGuide">
+          Как отправить правку?
+        </button>
+        <a v-if="!isNewArticle && slug" :href="`/${slug}/`" class="ss-ed-intro-link">
+          Открыть статью ↗
+        </a>
+      </div>
+    </div>
+
+    <section v-if="guideOpen" class="ss-ed-guide" aria-label="Как отправить правку">
+      <div class="ss-ed-guide-grid">
+        <div class="ss-ed-guide-step">
+          <span class="ss-ed-step-num">1</span>
+          <div>
+            <strong>Выберите или создайте статью</strong>
+            <small>Сверху в списке выберите нужную страницу или нажмите «+ Новая статья».</small>
+          </div>
+        </div>
+        <div class="ss-ed-guide-step">
+          <span class="ss-ed-step-num">2</span>
+          <div>
+            <strong>Поправьте текст</strong>
+            <small>Править можно руками или через «Помощь ИИ». Справа сразу видно готовое превью.</small>
+          </div>
+        </div>
+        <div class="ss-ed-guide-step">
+          <span class="ss-ed-step-num">3</span>
+          <div>
+            <strong>Нажмите «Отправить на проверку»</strong>
+            <small>Когда сверху горит зелёное «Всё ок», нажмите синюю кнопку — статья проверится и скопируется целиком.</small>
+          </div>
+        </div>
+        <div class="ss-ed-guide-step">
+          <span class="ss-ed-step-num">4</span>
+          <div>
+            <strong>Подтвердите на GitHub</strong>
+            <small>Искать место в файле не нужно: замените текст целиком (<code>Ctrl+A → Ctrl+V</code>) и нажмите 3 зелёные кнопки. Или просто скачайте <code>.md</code> и скиньте в чат.</small>
+          </div>
+        </div>
+      </div>
+      <div class="ss-ed-guide-foot">
+        <button type="button" class="ss-ed-btn is-small" @click="dismissGuide">Понятно, скрыть</button>
+      </div>
+    </section>
+
+    <!-- Active PR preview bar -->
+    <div v-if="activePr" class="ss-ed-pr-bar" role="region" aria-label="Просмотр Pull Request">
+      <div class="ss-ed-pr-meta">
+        <span class="ss-ed-pr-pill">PR #{{ activePr.number }}</span>
+        <strong>{{ activePr.title }}</strong>
+        <span class="ss-ed-pr-author">@{{ activePr.author }}</span>
+      </div>
+      <div class="ss-ed-pr-controls">
+        <select
+          v-if="activePr.articles.length > 1"
+          :value="activePrArticleIndex"
+          class="ss-ed-pr-select"
+          aria-label="Статья в PR"
+          @change="applyPrArticle(Number(($event.target as HTMLSelectElement).value))"
+        >
+          <option v-for="(art, idx) in activePr.articles" :key="art.path" :value="idx">
+            /{{ art.slug }}/
+          </option>
+        </select>
+
+        <div v-if="prExistingArticle" class="ss-ed-os-switch" role="group" aria-label="Сравнение версий">
+          <button
+            type="button"
+            :class="{ 'is-active': prCompareMode === 'after' }"
+            @click="prCompareMode = 'after'"
+          >
+            Стало (PR)
+          </button>
+          <button
+            type="button"
+            :class="{ 'is-active': prCompareMode === 'before' }"
+            @click="prCompareMode = 'before'"
+          >
+            Было (на сайте)
+          </button>
+        </div>
+
+        <a
+          v-if="activePr.htmlUrl.startsWith('https://')"
+          :href="activePr.htmlUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="ss-ed-btn is-small"
+        >
+          Открыть PR ↗
+        </a>
+        <button type="button" class="ss-ed-btn is-small" @click="exitPrPreview">
+          Выйти из PR
+        </button>
+      </div>
     </div>
 
     <!-- Simplified Top Toolbar -->
@@ -1268,6 +1623,9 @@ async function handlePrimaryAction() {
         </div>
 
         <div class="ss-ed-preview-scroll">
+          <div v-if="isViewingBefore" class="ss-ed-before-note">
+            Текущая опубликованная версия на сайте (режим сравнения — только чтение).
+          </div>
           <article class="vp-doc ss-ed-preview-doc">
             <div v-if="previewBlocks.length === 0" class="ss-pv-empty">
               Статья пока пустая. Вставьте текст от ИИ или добавьте первый блок слева.
@@ -1277,9 +1635,9 @@ async function handlePrimaryAction() {
               v-for="(blk, idx) in previewBlocks"
               :key="blk.id"
               class="ss-pv-block"
-              :class="{ 'is-hidden-os': blk.hiddenForOs }"
+              :class="{ 'is-hidden-os': blk.hiddenForOs, 'is-readonly': isViewingBefore }"
             >
-              <div class="ss-pv-actions">
+              <div v-if="!isViewingBefore" class="ss-pv-actions">
                 <span class="ss-pv-badge">{{ blk.label }}</span>
                 <button
                   type="button"
@@ -1395,28 +1753,61 @@ async function handlePrimaryAction() {
 
         <div class="ss-ed-connect-card is-recommended">
           <h4>Через GitHub (Pull Request на проверку)</h4>
-          <p v-if="isNewArticle">
-            Скопируем готовую статью и откроем создание файла <code>docs/{{ slug || 'slug' }}/index.md</code> на GitHub. Если текст короткий, он подставится сам — останется нажать <strong>Commit changes</strong>.
-          </p>
-          <p v-else>
-            Скопируем готовую статью и откроем файл <code>docs/{{ slug }}/index.md</code> на GitHub. Нажмите <strong>Ctrl+A → Ctrl+V</strong> и затем <strong>Commit changes</strong> — создастся запрос на проверку.
-          </p>
 
-          <div class="ss-ed-connect-row">
-            <button type="button" class="ss-ed-btn is-primary" @click="handleSubmitViaGitHubWeb">
-              Скопировать и открыть на GitHub →
-            </button>
-          </div>
+          <ol class="ss-ed-steps">
+            <li class="ss-ed-step" :class="{ 'is-done': ghWebOpened }">
+              <span class="ss-ed-step-num" aria-hidden="true">{{ ghWebOpened ? '✓' : '1' }}</span>
+              <div class="ss-ed-step-body">
+                <strong>Откройте GitHub</strong>
+                <p>
+                  Понадобится бесплатный аккаунт GitHub. В буфер скопируется <strong>вся статья целиком</strong>.
+                </p>
+                <div class="ss-ed-connect-row">
+                  <button type="button" class="ss-ed-btn is-primary" @click="handleSubmitViaGitHubWeb">
+                    {{ ghWebOpened ? 'Скопировать ещё раз и открыть GitHub →' : 'Скопировать текст и открыть GitHub →' }}
+                  </button>
+                </div>
+                <p v-if="ghWebOpened" class="ss-ed-gh-next">
+                  Текст скопирован, вкладка GitHub открыта — перейдите к шагу 2.
+                </p>
+              </div>
+            </li>
 
-          <p v-if="ghWebOpened" class="ss-ed-gh-next">
-            {{ isNewArticle
-              ? 'GitHub открыт. Если поле пустое — нажмите Ctrl+V, затем Commit changes и создайте Pull Request.'
-              : 'GitHub открыт. Выделите всё и замените текст (Ctrl+A → Ctrl+V), затем нажмите Commit changes.' }}
-          </p>
+            <li class="ss-ed-step">
+              <span class="ss-ed-step-num" aria-hidden="true">2</span>
+              <div class="ss-ed-step-body">
+                <strong>Замените файл <code>docs/{{ slug || 'slug' }}/index.md</code></strong>
+                <p v-if="isNewArticle && ghWebOpened && ghWebPrefilled">
+                  Текст уже подставлен в поле — просто проверьте его и переходите к шагу 3.
+                </p>
+                <p v-else-if="isNewArticle">
+                  На GitHub откроется создание нового файла. Если поле пустое, просто вставьте скопированный текст (<code>Ctrl+V</code> или долгое нажатие → «Вставить»).
+                </p>
+                <p v-else>
+                  На GitHub откроется файл <code>index.md</code> — это и есть вся статья. <strong>Искать нужное место вручную не нужно:</strong> кликните в поле текста, выделите всё и замените (<code>Ctrl+A → Ctrl+V</code>; на телефоне — долгое нажатие → «Выбрать всё» → «Вставить»).
+                </p>
+              </div>
+            </li>
+
+            <li class="ss-ed-step">
+              <span class="ss-ed-step-num" aria-hidden="true">3</span>
+              <div class="ss-ed-step-body">
+                <strong>Подтвердите отправку (3 зелёные кнопки подряд)</strong>
+                <div class="ss-ed-gh-chain" aria-label="Последовательность кнопок на GitHub">
+                  <span class="ss-ed-gh-btn">Commit changes…</span>
+                  <span class="ss-ed-gh-arrow" aria-hidden="true">→</span>
+                  <span class="ss-ed-gh-btn">Propose changes</span>
+                  <span class="ss-ed-gh-arrow" aria-hidden="true">→</span>
+                  <span class="ss-ed-gh-btn">Create pull request</span>
+                </div>
+                <p>GitHub спрашивает подтверждение дважды — это нормально, так создаётся заявка на проверку.</p>
+              </div>
+            </li>
+          </ol>
 
           <div v-if="pendingImages.length > 0" class="ss-ed-subbox">
-            <strong>Новые скриншоты ({{ pendingImages.length }} шт.)</strong>
-            <small>Скачайте готовые WebP-файлы без EXIF и перетащите их в комментарий к Pull Request на GitHub.</small>
+            <strong>Шаг 4. Прикрепите новые скриншоты ({{ pendingImages.length }} шт.)</strong>
+            <small>Скачайте готовые WebP-файлы без EXIF и перетащите их в комментарий к созданному PR на GitHub.</small>
             <div class="ss-ed-connect-row">
               <button type="button" class="ss-ed-btn is-small" @click="handleDownloadPendingImages">
                 Скачать WebP-скриншоты ({{ pendingImages.length }})
@@ -1425,7 +1816,7 @@ async function handlePrimaryAction() {
           </div>
 
           <div v-if="catalogHintText" class="ss-ed-subbox">
-            <strong>Где разместить в меню (добавьте в описание PR)</strong>
+            <strong>Заметка для меню (вставьте в описание перед Create pull request)</strong>
             <pre class="ss-ed-hint-pre">{{ catalogHintText }}</pre>
             <div class="ss-ed-connect-row">
               <button
@@ -1437,12 +1828,64 @@ async function handlePrimaryAction() {
               </button>
             </div>
           </div>
+
+          <div class="ss-ed-fallback-row">
+            <span>Не хочется возиться с GitHub?</span>
+            <button type="button" class="ss-ed-btn is-small" @click="handleDownloadMd">
+              Скачать {{ slug ? `${slug}.md` : 'статью.md' }}
+            </button>
+            <button
+              v-if="pendingImages.length > 0"
+              type="button"
+              class="ss-ed-btn is-small"
+              @click="handleDownloadPendingImages"
+            >
+              WebP ({{ pendingImages.length }})
+            </button>
+            <span>и скиньте в чат сообщества.</span>
+          </div>
         </div>
 
         <details class="ss-ed-advanced" :open="hasSaveDestination">
           <summary>Для мейнтейнеров</summary>
 
           <div class="ss-ed-advanced-body">
+            <div class="ss-ed-connect-card">
+              <h4>Проверить присланный PR или .md-файл</h4>
+              <p>
+                Откройте любой Pull Request в живом превью (с картинками и сравнением «Стало / Было») или загрузите готовый <code>.md</code>-файл из чата.
+              </p>
+              <div class="ss-ed-pr-input-row">
+                <input
+                  v-model="prInput"
+                  type="text"
+                  class="ss-ed-token-input"
+                  placeholder="Номер PR (например, 12) или ссылка"
+                  @keydown.enter.prevent="handleOpenPrFromInput"
+                />
+                <button
+                  type="button"
+                  class="ss-ed-btn is-primary"
+                  :disabled="isLoadingPr || !prInput.trim()"
+                  @click="handleOpenPrFromInput"
+                >
+                  {{ isLoadingPr ? 'Загрузка…' : 'Открыть PR' }}
+                </button>
+              </div>
+              <div class="ss-ed-connect-row">
+                <button type="button" class="ss-ed-btn is-small" @click="onPickMdClick">
+                  Открыть .md файл
+                </button>
+                <input
+                  ref="mdFileInputRef"
+                  type="file"
+                  accept=".md,.markdown,text/markdown,text/plain"
+                  class="ss-ed-file-input"
+                  @change="onMdFileChange"
+                />
+              </div>
+            </div>
+
             <div class="ss-ed-connect-card">
               <h4>Отправка Pull Request по токену</h4>
               <p>
@@ -1518,6 +1961,30 @@ async function handlePrimaryAction() {
   color: var(--vp-c-text-2);
 }
 
+.ss-ed-intro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.ss-ed-intro-btn {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ss-accent-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ss-ed-intro-btn:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .ss-ed-intro-link {
   color: var(--ss-accent-text);
   font-weight: 600;
@@ -1528,6 +1995,135 @@ async function handlePrimaryAction() {
 .ss-ed-intro-link:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.ss-ed-guide {
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--vp-c-brand-1) 36%, var(--vp-c-border));
+  background: color-mix(in srgb, var(--vp-c-brand-soft) 24%, var(--ss-surface-card));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ss-ed-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ss-ed-guide-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ss-ed-guide-step strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--vp-c-text-1);
+}
+
+.ss-ed-guide-step small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--vp-c-text-2);
+}
+
+.ss-ed-guide-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ss-ed-step-num {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  background: var(--vp-c-brand-soft);
+  color: var(--ss-accent-text);
+  border: 1px solid color-mix(in srgb, var(--vp-c-brand-1) 40%, transparent);
+}
+
+.ss-ed-pr-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--vp-c-brand-1) 48%, var(--vp-c-border));
+  background: color-mix(in srgb, var(--vp-c-brand-soft) 30%, var(--ss-surface));
+}
+
+.ss-ed-pr-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ss-ed-pr-pill {
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  background: var(--ss-cta-bg);
+  color: var(--ss-cta-text);
+}
+
+.ss-ed-pr-author {
+  font-size: 12.5px;
+  color: var(--vp-c-text-2);
+}
+
+.ss-ed-pr-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ss-ed-pr-select {
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--vp-c-border);
+  background: var(--vp-c-bg);
+  color: var(--vp-c-text-1);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.ss-ed-before-note {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--ss-amber) 38%, transparent);
+  background: var(--ss-amber-soft);
+  color: var(--ss-amber);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.ss-pv-block.is-readonly:hover,
+.ss-pv-block.is-readonly:focus-within {
+  border-color: transparent;
+  background: transparent;
 }
 
 .ss-ed-bar {
@@ -2661,6 +3257,95 @@ async function handlePrimaryAction() {
   gap: 10px;
 }
 
+.ss-ed-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ss-ed-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--vp-c-divider);
+  background: var(--vp-c-bg);
+}
+
+.ss-ed-step.is-done {
+  border-color: rgba(34, 197, 94, 0.35);
+}
+
+.ss-ed-step.is-done .ss-ed-step-num {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(34, 197, 94, 0.45);
+  color: #22c55e;
+}
+
+.ss-ed-step-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ss-ed-step-body strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+}
+
+.ss-ed-gh-chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ss-ed-gh-btn {
+  padding: 3px 9px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(35, 134, 54, 0.16);
+  border: 1px solid rgba(46, 160, 67, 0.45);
+  color: #3fb950;
+  white-space: nowrap;
+}
+
+.ss-ed-gh-arrow {
+  font-size: 12px;
+  color: var(--vp-c-text-3);
+}
+
+.ss-ed-fallback-row {
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--vp-c-divider);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 12.5px;
+  color: var(--vp-c-text-2);
+}
+
+.ss-ed-pr-input-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ss-ed-pr-input-row .ss-ed-token-input {
+  flex: 1;
+  min-width: 180px;
+}
+
 .ss-ed-connect-row {
   display: flex;
   flex-wrap: wrap;
@@ -2704,6 +3389,10 @@ async function handlePrimaryAction() {
 }
 
 @media (max-width: 1024px) {
+  .ss-ed-guide-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .ss-ed-meta-grid,
   .ss-ed-meta-grid.is-2,
   .ss-ed-catalog-fields {
@@ -2735,6 +3424,15 @@ async function handlePrimaryAction() {
 }
 
 @media (max-width: 720px) {
+  .ss-ed-guide-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ss-ed-pr-input-row .ss-ed-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
   .ss-editor {
     padding: 12px 12px 28px;
     gap: 10px;
