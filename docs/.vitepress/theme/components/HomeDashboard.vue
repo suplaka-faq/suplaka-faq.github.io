@@ -153,9 +153,7 @@ const { isAutoDetected } = usePlatform()
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid var(--vp-c-divider);
+  margin-top: 22px;
 }
 
 .ss-os-label {
