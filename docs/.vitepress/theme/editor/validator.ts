@@ -341,7 +341,7 @@ export function validateArticle(
           })
         }
       }
-    } else if (['h4', 'p', 'RefreshIcon'].includes(tagName)) {
+    } else if (['h4', 'p', 'RefreshIcon', 'SupportChannels', 'AboutCredits'].includes(tagName)) {
       if (attrs.length > 0) {
         issues.push({
           category: 'Security',

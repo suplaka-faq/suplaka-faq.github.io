@@ -1241,7 +1241,7 @@ async function handlePrimaryAction() {
       <!-- Right pane: Interactive Block Preview -->
       <div class="ss-ed-pane" :class="{ 'is-hidden-mobile': activeMobileTab !== 'preview' }">
         <div class="ss-ed-pane-head">
-          <span class="ss-ed-preview-label">Превью · наведите на блок, чтобы удалить</span>
+          <span class="ss-ed-preview-label">Превью<span class="ss-ed-preview-hint"> · наведите на блок, чтобы удалить</span></span>
           <div class="ss-ed-os-switch" role="group" aria-label="Устройство в превью">
             <button
               type="button"
@@ -1324,6 +1324,8 @@ async function handlePrimaryAction() {
         </div>
       </div>
     </div>
+
+    <div v-if="gptMenuOpen || insertMenuOpen" class="ss-ed-sheet-backdrop" @click="closeAllMenus" />
 
     <!-- Modal: AI Prompt -->
     <div v-if="promptModalOpen" class="ss-ed-modal-backdrop" @click.self="promptModalOpen = false">
@@ -1561,8 +1563,8 @@ async function handlePrimaryAction() {
 }
 
 .ss-ed-btn {
-  height: 36px;
-  padding: 0 13px;
+  min-height: 36px;
+  padding: 7px 13px;
   border-radius: 10px;
   border: 1px solid var(--vp-c-border);
   background: var(--vp-c-bg);
@@ -1570,6 +1572,8 @@ async function handlePrimaryAction() {
   font: inherit;
   font-size: 13.5px;
   font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1638,12 +1642,17 @@ async function handlePrimaryAction() {
   position: relative;
 }
 
+.ss-ed-sheet-backdrop {
+  display: none;
+}
+
 .ss-ed-menu {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
   z-index: 60;
   min-width: 270px;
+  max-width: calc(100vw - 24px);
   padding: 6px;
   border-radius: 13px;
   border: 1px solid var(--vp-c-border);
@@ -1748,6 +1757,8 @@ async function handlePrimaryAction() {
   border-radius: 12px;
   font-size: 13.5px;
   font-weight: 600;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .ss-ed-banner.is-ok {
@@ -1798,6 +1809,7 @@ async function handlePrimaryAction() {
 
 .ss-ed-issues-btns {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -1820,6 +1832,8 @@ async function handlePrimaryAction() {
   border-radius: 8px;
   background: var(--vp-c-bg);
   border: 1px solid var(--vp-c-divider);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .ss-ed-issue-tag {
@@ -2043,7 +2057,7 @@ async function handlePrimaryAction() {
   border-radius: 16px;
   border: 1px solid var(--vp-c-border);
   background: var(--ss-surface-card);
-  overflow: hidden;
+  overflow: visible;
   min-height: 68vh;
 }
 
@@ -2058,6 +2072,7 @@ async function handlePrimaryAction() {
   justify-content: space-between;
   gap: 8px;
   padding: 9px 12px;
+  border-radius: 15px 15px 0 0;
   border-bottom: 1px solid var(--vp-c-divider);
   background: var(--vp-c-bg-alt);
 }
@@ -2135,6 +2150,7 @@ async function handlePrimaryAction() {
   flex-direction: column;
   gap: 6px;
   padding: 10px 12px;
+  border-radius: 0 0 15px 15px;
   border-top: 1px solid var(--vp-c-divider);
   background: var(--vp-c-bg-alt);
 }
@@ -2202,6 +2218,7 @@ async function handlePrimaryAction() {
   align-items: center;
   gap: 6px;
   padding: 8px 12px;
+  border-radius: 0 0 15px 15px;
   border-top: 1px solid var(--vp-c-divider);
   font-size: 12px;
   color: var(--vp-c-text-3);
@@ -2213,6 +2230,7 @@ async function handlePrimaryAction() {
   display: grid;
   place-items: center;
   padding: 24px;
+  border-radius: 15px;
   background: rgba(20, 117, 215, 0.22);
   backdrop-filter: blur(4px);
   color: #ffffff;
@@ -2663,9 +2681,11 @@ async function handlePrimaryAction() {
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
 }
 
-@media (hover: none) {
+@media (hover: none), (max-width: 720px) {
   .ss-pv-actions {
     position: static;
+    flex-wrap: wrap;
+    max-width: 100%;
     margin-bottom: 6px;
     opacity: 1;
     pointer-events: auto;
@@ -2674,6 +2694,12 @@ async function handlePrimaryAction() {
 
   .ss-pv-hidden-stub {
     padding-right: 0;
+  }
+}
+
+@media (hover: none), (max-width: 640px) {
+  .ss-ed-preview-hint {
+    display: none;
   }
 }
 
@@ -2694,6 +2720,196 @@ async function handlePrimaryAction() {
 
   .ss-ed-pane.is-hidden-mobile {
     display: none;
+  }
+
+  .ss-ed-preview-scroll {
+    max-height: none;
+  }
+}
+
+@media (max-width: 960px) {
+  .ss-ed-menu-right {
+    left: 0;
+    right: auto;
+  }
+}
+
+@media (max-width: 720px) {
+  .ss-editor {
+    padding: 12px 12px 28px;
+    gap: 10px;
+  }
+
+  .ss-ed-bar {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .ss-ed-bar-group {
+    width: 100%;
+  }
+
+  .ss-ed-bar-group:first-child {
+    flex-wrap: nowrap;
+  }
+
+  .ss-ed-select {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .ss-ed-bar-group:first-child > .ss-ed-btn {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .ss-ed-bar-actions > .ss-ed-dropdown {
+    flex: 1;
+  }
+
+  .ss-ed-bar-actions > .ss-ed-dropdown > .ss-ed-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .ss-ed-status-pill {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .ss-ed-save-group {
+    width: 100%;
+  }
+
+  .ss-ed-save-group .is-primary {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .ss-ed-sheet-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 9990;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(2px);
+  }
+
+  .ss-ed-menu,
+  .ss-ed-menu.ss-ed-menu-right {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: auto;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    min-width: 0;
+    width: auto;
+    max-width: none;
+    max-height: 75vh;
+    overflow-y: auto;
+    z-index: 9992;
+    padding: 8px;
+    border-radius: 16px;
+  }
+
+  .ss-ed-menu-item {
+    padding: 11px 12px;
+  }
+
+  .ss-ed-meta-toggle {
+    padding: 10px 12px;
+    gap: 6px 8px;
+  }
+
+  .ss-ed-meta-summary {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ss-ed-pane {
+    min-height: 55vh;
+  }
+
+  .ss-ed-pane-head {
+    padding: 8px 10px;
+  }
+
+  .ss-ed-textarea {
+    min-height: 360px;
+    padding: 12px;
+    font-size: 14px;
+  }
+
+  .ss-ed-media-card {
+    flex-wrap: wrap;
+  }
+
+  .ss-ed-media-actions {
+    width: 100%;
+  }
+
+  .ss-ed-preview-scroll {
+    padding: 14px 14px 28px;
+  }
+
+  .ss-pv-block {
+    margin: 0 -4px 4px;
+    padding: 4px;
+  }
+
+  .ss-ed-modal-backdrop {
+    padding: 10px;
+  }
+
+  .ss-ed-modal {
+    padding: 16px;
+    border-radius: 16px;
+    max-height: 92vh;
+  }
+
+  .ss-ed-modal-textarea {
+    min-height: 200px;
+  }
+}
+
+@media (max-width: 640px) {
+  .ss-ed-preview-doc :deep(.ss-bridge) {
+    flex-direction: column;
+  }
+
+  .ss-ed-preview-doc :deep(.ss-bridge-node) {
+    width: 100%;
+  }
+
+  .ss-ed-preview-doc :deep(.ss-bridge-arrow) {
+    transform: rotate(90deg);
+  }
+
+  .ss-ed-preview-doc :deep(table) {
+    display: block;
+    overflow-x: auto;
+    max-width: 100%;
+  }
+
+  .ss-ed-toast {
+    left: 12px;
+    right: 12px;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    text-align: center;
+  }
+}
+
+@media (max-width: 520px) {
+  .ss-ed-connect-row .ss-ed-btn,
+  .ss-ed-modal-foot .ss-ed-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .ss-ed-modal-foot {
+    flex-wrap: wrap;
   }
 }
 </style>
