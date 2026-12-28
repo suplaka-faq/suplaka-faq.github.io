@@ -14,8 +14,6 @@ export const PLATFORMS: PlatformOption[] = [
   { id: 'desktop', label: 'ПК', shortLabel: 'ПК' },
 ]
 
-const STORAGE_KEY = 'ss_guide_platform_v1'
-
 const currentPlatform = ref<PlatformId>('desktop')
 const isAutoDetected = ref(true)
 let initialized = false
@@ -63,17 +61,6 @@ export function initPlatform(): void {
     return
   }
 
-  try {
-    const saved = parsePlatformValue(window.localStorage.getItem(STORAGE_KEY))
-    if (saved) {
-      currentPlatform.value = saved
-      isAutoDetected.value = false
-      return
-    }
-  } catch {
-    // Ignore storage access errors in private mode
-  }
-
   currentPlatform.value = detectPlatformFromBrowser()
   isAutoDetected.value = true
 }
@@ -81,13 +68,6 @@ export function initPlatform(): void {
 export function setPlatform(platform: PlatformId): void {
   currentPlatform.value = platform
   isAutoDetected.value = false
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, platform)
-    } catch {
-      // Ignore storage access errors
-    }
-  }
 }
 
 export function usePlatform() {
