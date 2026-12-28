@@ -226,6 +226,11 @@ function findCatalogLocation(articleSlug: string) {
   return null
 }
 
+function syncCategoryFromGroup() {
+  const grp = initialCatalog.groups[catalogGroupIndex.value]
+  if (grp?.title) ogCategory.value = grp.title
+}
+
 function loadArticleByKey(key: string) {
   statusBanner.value = null
   issuesOpen.value = false
@@ -240,12 +245,12 @@ function loadArticleByKey(key: string) {
     title.value = ''
     ogTitle.value = ''
     description.value = ''
-    ogCategory.value = 'Справка'
     const starter =
       '# Заголовок статьи\n\nКороткий главный ответ в 1–2 предложения.\n\n## Раздел {#section}\n\n- **Тезис.** Короткое пояснение.\n'
     body.value = starter
     originalBody.value = starter
     catalogGroupIndex.value = Math.min(2, Math.max(0, initialCatalog.groups.length - 1))
+    syncCategoryFromGroup()
     catalogTitle.value = ''
     catalogDescription.value = ''
     catalogIcon.value = 'info'
@@ -490,6 +495,10 @@ function applyGptPaste() {
   if (parsed.description) description.value = parsed.description
   if (parsed.ogCategory && (ALLOWED_CATEGORIES as readonly string[]).includes(parsed.ogCategory)) {
     ogCategory.value = parsed.ogCategory
+    if (isNewArticle.value) {
+      const grpIdx = initialCatalog.groups.findIndex((g) => g.title === parsed.ogCategory)
+      if (grpIdx !== -1) catalogGroupIndex.value = grpIdx
+    }
   }
   if (isNewArticle.value && !slugTouched.value && parsed.title) {
     slug.value = transliterateSlug(parsed.title)
@@ -813,7 +822,7 @@ async function handlePrimaryAction() {
 <template>
   <div class="ss-editor">
     <div class="ss-ed-intro">
-      <span>Редактор сообщества · правки и новые статьи публикуются только после проверки владельцем.</span>
+      <span>Правки и новые статьи попадают на сайт после проверки в GitHub.</span>
       <a v-if="!isNewArticle && slug" :href="`/${slug}/`" class="ss-ed-intro-link">
         Открыть статью ↗
       </a>
@@ -958,13 +967,13 @@ async function handlePrimaryAction() {
       <button type="button" class="ss-ed-meta-toggle" @click="metaOpen = !metaOpen">
         <span class="ss-ed-meta-title">Настройки статьи и меню</span>
         <span class="ss-ed-meta-summary">
-          {{ slug ? `/${slug}/` : 'без slug' }} · {{ ogCategory }}
+          {{ slug ? `/${slug}/` : 'без slug' }} · {{ isCtaArticle ? 'Главная кнопка' : (initialCatalog.groups[catalogGroupIndex]?.title || ogCategory) }}
         </span>
         <span class="ss-ed-meta-action">{{ metaOpen ? 'Свернуть' : 'Настроить' }}</span>
       </button>
 
       <div v-show="metaOpen" class="ss-ed-meta-body">
-        <div class="ss-ed-meta-grid">
+        <div class="ss-ed-meta-grid is-2">
           <label class="ss-ed-field">
             <span>Заголовок статьи</span>
             <input v-model="title" type="text" placeholder="Например: Умная локация" />
@@ -978,12 +987,6 @@ async function handlePrimaryAction() {
               :readonly="!isNewArticle"
               @input="slugTouched = true"
             />
-          </label>
-          <label class="ss-ed-field">
-            <span>Категория (бейдж на превью)</span>
-            <select v-model="ogCategory">
-              <option v-for="cat in ALLOWED_CATEGORIES" :key="cat" :value="cat">{{ cat }}</option>
-            </select>
           </label>
         </div>
 
@@ -1005,8 +1008,8 @@ async function handlePrimaryAction() {
 
           <div v-else class="ss-ed-catalog-fields">
             <label class="ss-ed-field">
-              <span>Группа в меню</span>
-              <select v-model.number="catalogGroupIndex">
+              <span>Раздел на главной и в меню</span>
+              <select v-model.number="catalogGroupIndex" @change="syncCategoryFromGroup">
                 <option v-for="(grp, gi) in initialCatalog.groups" :key="grp.title" :value="gi">
                   {{ grp.title }}
                 </option>
