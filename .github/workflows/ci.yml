@@ -50,7 +50,9 @@ jobs:
         shell: bash
         run: |
           CHANGED=$(git -c core.quotePath=false diff --name-only "${BASE_SHA}...${HEAD_SHA}")
-          SENSITIVE=$(printf '%s\n' "$CHANGED" | grep -Ev '^docs/([^/]+/)*[^/]+\.md$|^docs/public/images/.+\.webp$' | grep -v '^$' || true)
+          SENSITIVE=$(printf '%s\n' "$CHANGED" | grep -E '^docs/editor/' || true)
+          NON_CONTENT=$(printf '%s\n' "$CHANGED" | grep -Ev '^docs/([^/]+/)*[^/]+\.md$|^docs/catalog\.json$|^docs/public/images/.+\.webp$' | grep -v '^$' || true)
+          SENSITIVE=$(printf '%s\n%s\n' "$SENSITIVE" "$NON_CONTENT" | grep -v '^$' | sort -u || true)
 
           {
             echo "### Изменённые файлы в PR"

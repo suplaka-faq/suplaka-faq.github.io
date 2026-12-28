@@ -1,0 +1,109 @@
+{
+  "cta": {
+    "slug": "troubleshooting",
+    "sidebarGroup": "С чего начать",
+    "title": "Не работает подключение",
+    "description": "Проверка интернета и статуса сервера, Авторежим, Радар и ручная настройка конфига"
+  },
+  "groups": [
+    {
+      "title": "Скорость и задержка",
+      "sidebarTitle": "Скорость и задержка",
+      "columns": 2,
+      "tile": false,
+      "items": [
+        {
+          "slug": "speed",
+          "title": "Низкая скорость",
+          "description": "Зарубежные локации, Умная локация и настройка моста",
+          "icon": "speed"
+        },
+        {
+          "slug": "ping",
+          "title": "Высокий пинг",
+          "description": "Разница GET и TCP, как правильно измерить задержку",
+          "icon": "ping"
+        }
+      ]
+    },
+    {
+      "title": "Настройка",
+      "sidebarTitle": "Настройка",
+      "columns": 3,
+      "tile": true,
+      "items": [
+        {
+          "slug": "dev-tools",
+          "title": "Инструменты разработчика",
+          "description": "Расширенные параметры и доступ к Xray-конфигу",
+          "icon": "code"
+        },
+        {
+          "slug": "routing",
+          "title": "Промежуточный сервер",
+          "description": "Маршрутизация отдельных доменов через другой сервер",
+          "icon": "route"
+        },
+        {
+          "slug": "configs",
+          "title": "Отличие конфигов",
+          "description": "Обычный, премиум и работа при белых списках (БС)",
+          "icon": "grid"
+        }
+      ]
+    },
+    {
+      "title": "Справка",
+      "sidebarTitle": "Справка",
+      "columns": 2,
+      "tile": false,
+      "items": [
+        {
+          "slug": "app",
+          "title": "Официальное приложение",
+          "description": "Почему нужен фирменный клиент и где его скачать",
+          "icon": "download"
+        },
+        {
+          "slug": "traffic-limit",
+          "title": "Лимит 50 ГБ на трафик",
+          "description": "Почему рано паниковать и как помогает Умная локация",
+          "icon": "shield"
+        },
+        {
+          "slug": "radar",
+          "title": "Радар доступности",
+          "description": "Какие протоколы и локации работают у вашего оператора",
+          "icon": "radar"
+        },
+        {
+          "slug": "tun0",
+          "title": "Что такое tun0?",
+          "description": "Сетевой интерфейс клиента и исключения для приложений",
+          "icon": "help"
+        }
+      ]
+    },
+    {
+      "title": "Ничего не помогло",
+      "sidebarTitle": "Помощь",
+      "columns": 2,
+      "tile": false,
+      "items": [
+        {
+          "slug": "support",
+          "title": "Обращение в поддержку",
+          "description": "Чек-лист перед обращением, внутренний ID и каналы связи (10:00–22:00 МСК)",
+          "icon": "chat",
+          "accent": "amber"
+        },
+        {
+          "slug": "about",
+          "title": "О базе знаний",
+          "description": "Отказ от ответственности, авторство и заметки по актуальности",
+          "icon": "info"
+        }
+      ]
+    }
+  ]
+}

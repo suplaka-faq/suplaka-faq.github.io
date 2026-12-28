@@ -40,6 +40,24 @@ const ALLOWED_DIV_CLASSES = new Set([
   'ss-shots-grid',
 ])
 const ALLOWED_SPAN_CLASSES = new Set(['ss-tag', 'ss-tag is-best', 'ss-step-badge'])
+const ALLOWED_CATALOG_ICONS = new Set([
+  'speed',
+  'ping',
+  'code',
+  'route',
+  'grid',
+  'download',
+  'shield',
+  'radar',
+  'help',
+  'chat',
+  'info',
+  'book',
+  'wrench',
+  'globe',
+  'zap',
+])
+const SAFE_SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const SAFE_SHOT_SRC_REGEX = /^\/images\/[a-z0-9/_-]+\.webp$/i
 const SAFE_SHOT_SIZES = new Set(['normal', 'small', 'narrow'])
 const SAFE_PLATFORM_OS_REGEX = /^(android|ios|desktop)(,(android|ios|desktop))*$/
@@ -201,7 +219,7 @@ async function validateTag(tagName, isClosing, attrStr, fileRel, errors) {
     return
   }
 
-  if (['h4', 'p', 'HomeDashboard', 'SupportChannels', 'AboutCredits', 'RefreshIcon'].includes(tagName)) {
+  if (['h4', 'p', 'HomeDashboard', 'SupportChannels', 'AboutCredits', 'RefreshIcon', 'ArticleEditor'].includes(tagName)) {
     if (attrs.length > 0) {
       errors.push(`[Security] Тег \`<${tagName}>\` в \`${fileRel}\` не должен принимать атрибуты.`)
     }
@@ -343,10 +361,12 @@ async function main() {
       // Allowed static files
     } else if (relPath.startsWith('docs/public/')) {
       errors.push(`[Security] Неразрешённый файл в \`docs/public/\`: \`${relPath}\` (запрещены .html, .svg, .domains, CNAME и прочие файлы).`)
+    } else if (relPath === 'docs/catalog.json') {
+      // Validated separately below
     } else if (relPath.endsWith('.md')) {
       mdFiles.push(file)
     } else {
-      errors.push(`[Security] Неразрешённый файл в \`docs/\`: \`${relPath}\` (допускаются только *.md и одобренные файлы в docs/public/).`)
+      errors.push(`[Security] Неразрешённый файл в \`docs/\`: \`${relPath}\` (допускаются только *.md, docs/catalog.json и одобренные файлы в docs/public/).`)
     }
   }
 
@@ -448,7 +468,80 @@ async function main() {
     }
   }
 
-  // 7. Also scan VitePress theme source files for forbidden terms
+  // 7. Validate docs/catalog.json (navigation & home cards)
+  const catalogPath = path.join(DOCS_DIR, 'catalog.json')
+  try {
+    const rawCatalog = await fs.readFile(catalogPath, 'utf8')
+    if (FORBIDDEN_TERM_REGEX.test(rawCatalog) || FORBIDDEN_PHRASE_REGEX.test(rawCatalog)) {
+      errors.push('[Content] В `docs/catalog.json` обнаружен запрещённый термин или нежелательная формулировка.')
+    }
+    const catalog = JSON.parse(rawCatalog)
+    const checkTextField = (val, label) => {
+      if (typeof val !== 'string' || !val.trim()) {
+        errors.push(`[Catalog] Поле \`${label}\` в \`docs/catalog.json\` должно быть непустой строкой.`)
+        return
+      }
+      if (/[<>]/.test(val)) {
+        errors.push(`[Security] В поле \`${label}\` в \`docs/catalog.json\` запрещены HTML-символы \`<\` / \`>\`.`)
+      }
+    }
+    const checkSlug = async (slug, label) => {
+      if (typeof slug !== 'string' || !SAFE_SLUG_REGEX.test(slug)) {
+        errors.push(`[Catalog] Некорректный slug \`${slug}\` в \`${label}\` (разрешены только строчная латиница, цифры и дефис).`)
+        return
+      }
+      try {
+        await fs.access(path.join(DOCS_DIR, slug, 'index.md'))
+      } catch {
+        errors.push(`[Catalog] Раздел \`${slug}\` в \`${label}\` ссылается на несуществующий файл \`docs/${slug}/index.md\`.`)
+      }
+    }
+
+    if (!catalog?.cta || typeof catalog.cta !== 'object') {
+      errors.push('[Catalog] В `docs/catalog.json` отсутствует блок `cta`.')
+    } else {
+      await checkSlug(catalog.cta.slug, 'cta.slug')
+      checkTextField(catalog.cta.sidebarGroup, 'cta.sidebarGroup')
+      checkTextField(catalog.cta.title, 'cta.title')
+      checkTextField(catalog.cta.description, 'cta.description')
+    }
+
+    if (!Array.isArray(catalog?.groups) || catalog.groups.length === 0) {
+      errors.push('[Catalog] В `docs/catalog.json` отсутствует непустой массив `groups`.')
+    } else {
+      for (let gIdx = 0; gIdx < catalog.groups.length; gIdx++) {
+        const group = catalog.groups[gIdx]
+        checkTextField(group?.title, `groups[${gIdx}].title`)
+        if (group?.sidebarTitle !== undefined && group.sidebarTitle !== '') {
+          checkTextField(group.sidebarTitle, `groups[${gIdx}].sidebarTitle`)
+        }
+        if (group?.columns !== undefined && group.columns !== 2 && group.columns !== 3) {
+          errors.push(`[Catalog] Поле \`groups[${gIdx}].columns\` допускает только 2 или 3.`)
+        }
+        if (!Array.isArray(group?.items) || group.items.length === 0) {
+          errors.push(`[Catalog] В \`groups[${gIdx}].items\` должен быть непустой список статей.`)
+          continue
+        }
+        for (let iIdx = 0; iIdx < group.items.length; iIdx++) {
+          const item = group.items[iIdx]
+          const prefix = `groups[${gIdx}].items[${iIdx}]`
+          await checkSlug(item?.slug, `${prefix}.slug`)
+          checkTextField(item?.title, `${prefix}.title`)
+          checkTextField(item?.description, `${prefix}.description`)
+          if (item?.icon !== undefined && !ALLOWED_CATALOG_ICONS.has(item.icon)) {
+            errors.push(`[Catalog] Неразрешённая иконка \`${item.icon}\` в \`${prefix}.icon\`.`)
+          }
+          if (item?.accent !== undefined && item.accent !== '' && item.accent !== 'amber') {
+            errors.push(`[Catalog] Неразрешённый акцент \`${item.accent}\` в \`${prefix}.accent\`.`)
+          }
+        }
+      }
+    }
+  } catch (err) {
+    errors.push(`[Catalog] Ошибка чтения или парсинга \`docs/catalog.json\`: ${err.message}`)
+  }
+
+  // 8. Also scan VitePress theme source files for forbidden terms
   for (const vpFile of vitepressSourceFiles) {
     const content = (await fs.readFile(vpFile, 'utf8')).replace(/\bVPNav[A-Za-z]*\b/g, '')
     if (FORBIDDEN_TERM_REGEX.test(content)) {

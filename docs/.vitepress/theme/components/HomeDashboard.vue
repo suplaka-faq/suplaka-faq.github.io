@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import PlatformSwitcher from './PlatformSwitcher.vue'
 import { usePlatform } from '../composables/usePlatform'
+import catalog from '../../../catalog.json'
 
 const { isAutoDetected } = usePlatform()
 </script>
@@ -32,135 +33,63 @@ const { isAutoDetected } = usePlatform()
       <a href="https://to.stealthsurf.io/status" target="_blank" rel="noopener noreferrer">странице статуса</a>.
     </div>
 
-    <a class="ss-card ss-card-cta" href="/troubleshooting/">
+    <a class="ss-card ss-card-cta" :href="`/${catalog.cta.slug}/`">
       <div class="ss-card-body">
-        <strong>Не работает подключение</strong>
-        <small>Проверка интернета и статуса сервера, Авторежим, Радар и ручная настройка конфига</small>
+        <strong>{{ catalog.cta.title }}</strong>
+        <small>{{ catalog.cta.description }}</small>
       </div>
       <span class="ss-card-arrow" aria-hidden="true">→</span>
     </a>
 
-    <h2 class="ss-group-title">Скорость и задержка</h2>
-    <div class="ss-cards ss-cols-2">
-      <a class="ss-card" href="/speed/">
-        <span class="ss-card-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M12 15l4-5M4.5 18a9 9 0 1 1 15 0H4.5z" /></svg>
-        </span>
-        <div class="ss-card-body">
-          <strong>Низкая скорость</strong>
-          <small>Зарубежные локации, Умная локация и настройка моста</small>
-        </div>
-      </a>
+    <template v-for="group in catalog.groups" :key="group.title">
+      <h2 class="ss-group-title">{{ group.title }}</h2>
+      <div class="ss-cards" :class="group.columns === 3 ? 'ss-cols-3' : 'ss-cols-2'">
+        <a
+          v-for="item in group.items"
+          :key="item.slug"
+          class="ss-card"
+          :class="{ 'is-tile': group.tile, 'ss-card-help': item.accent === 'amber' }"
+          :href="`/${item.slug}/`"
+        >
+          <span
+            class="ss-card-icon"
+            :class="{ 'is-amber': item.accent === 'amber' }"
+            aria-hidden="true"
+          >
+            <svg v-if="item.icon === 'speed'" viewBox="0 0 24 24"><path d="M12 15l4-5M4.5 18a9 9 0 1 1 15 0H4.5z" /></svg>
+            <svg v-else-if="item.icon === 'ping'" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4 12 2.5-6H21" /></svg>
+            <svg v-else-if="item.icon === 'code'" viewBox="0 0 24 24"><path d="M8 9l-3 3 3 3M16 9l3 3-3 3M13.5 6l-3 12" /></svg>
+            <svg v-else-if="item.icon === 'route'" viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3" /></svg>
+            <svg v-else-if="item.icon === 'grid'" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2" /><rect x="14" y="3" width="7" height="7" rx="2" /><rect x="3" y="14" width="7" height="7" rx="2" /><rect x="14" y="14" width="7" height="7" rx="2" /></svg>
+            <svg v-else-if="item.icon === 'download'" viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4" /><path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" /></svg>
+            <svg v-else-if="item.icon === 'shield'" viewBox="0 0 24 24"><path d="M12 3l7 4v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V7l7-4z" /><path d="M9 12l2 2 4-4" /></svg>
+            <svg v-else-if="item.icon === 'radar'" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4" /><path d="M12 12l6-6" /></svg>
+            <svg v-else-if="item.icon === 'help'" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .5c0 1.8-2.5 2-2.5 3.5M12 17h.01" /></svg>
+            <svg v-else-if="item.icon === 'chat'" viewBox="0 0 24 24"><path d="M6 4h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-5l-4.5 3.5V17H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" /></svg>
+            <svg v-else-if="item.icon === 'book'" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
+            <svg v-else-if="item.icon === 'wrench'" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" /></svg>
+            <svg v-else-if="item.icon === 'globe'" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14.5 14.5 0 0 1 0 18M12 3a14.5 14.5 0 0 0 0 18" /></svg>
+            <svg v-else-if="item.icon === 'zap'" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" /></svg>
+            <svg v-else viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 10v6M12 7h.01" /></svg>
+          </span>
+          <div class="ss-card-body">
+            <strong>{{ item.title }}</strong>
+            <small>{{ item.description }}</small>
+          </div>
+        </a>
+      </div>
+    </template>
 
-      <a class="ss-card" href="/ping/">
-        <span class="ss-card-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4 12 2.5-6H21" /></svg>
-        </span>
-        <div class="ss-card-body">
-          <strong>Высокий пинг</strong>
-          <small>Разница GET и TCP, как правильно измерить задержку</small>
-        </div>
-      </a>
-    </div>
-
-    <h2 class="ss-group-title">Настройка</h2>
-    <div class="ss-cards ss-cols-3">
-      <a class="ss-card is-tile" href="/dev-tools/">
-        <span class="ss-card-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M8 9l-3 3 3 3M16 9l3 3-3 3M13.5 6l-3 12" /></svg>
-        </span>
-        <div class="ss-card-body">
-          <strong>Инструменты разработчика</strong>
-          <small>Расширенные параметры и доступ к Xray-конфигу</small>
-        </div>
-      </a>
-
-      <a class="ss-card is-tile" href="/routing/">
-        <span class="ss-card-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3" /></svg>
-        </span>
-        <div class="ss-card-body">
-          <strong>Промежуточный сервер</strong>
-          <small>Маршрутизация отдельных доменов через другой сервер</small>
-        </div>
-      </a>
-
-      <a class="ss-card is-tile" href="/configs/">
-        <span class="ss-card-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2" /><rect x="14" y="3" width="7" height="7" rx="2" /><rect x="3" y="14" width="7" height="7" rx="2" /><rect x="14" y="14" width="7" height="7" rx="2" /></svg>
-        </span>
-        <div class="ss-card-body">
-          <strong>Отличие конфигов</strong>
-          <small>Обычный, премиум и работа при белых списках (БС)</small>
-        </div>
-      </a>
-    </div>
-
-    <h2 class="ss-group-title">Справка</h2>
-    <div class="ss-cards ss-cols-2">
-      <a class="ss-card" href="/app/">
-        <span class="ss-card-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4" /><path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" /></svg>
-        </span>
-        <div class="ss-card-body">
-          <strong>Официальное приложение</strong>
-          <small>Почему нужен фирменный клиент и где его скачать</small>
-        </div>
-      </a>
-
-      <a class="ss-card" href="/traffic-limit/">
-        <span class="ss-card-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M12 3l7 4v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V7l7-4z" /><path d="M9 12l2 2 4-4" /></svg>
-        </span>
-        <div class="ss-card-body">
-          <strong>Лимит 50 ГБ на трафик</strong>
-          <small>Почему рано паниковать и как помогает Умная локация</small>
-        </div>
-      </a>
-
-      <a class="ss-card" href="/radar/">
-        <span class="ss-card-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4" /><path d="M12 12l6-6" /></svg>
-        </span>
-        <div class="ss-card-body">
-          <strong>Радар доступности</strong>
-          <small>Какие протоколы и локации работают у вашего оператора</small>
-        </div>
-      </a>
-
-      <a class="ss-card" href="/tun0/">
-        <span class="ss-card-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .5c0 1.8-2.5 2-2.5 3.5M12 17h.01" /></svg>
-        </span>
-        <div class="ss-card-body">
-          <strong>Что такое tun0?</strong>
-          <small>Сетевой интерфейс клиента и исключения для приложений</small>
-        </div>
-      </a>
-    </div>
-
-    <h2 class="ss-group-title">Ничего не помогло</h2>
-    <div class="ss-cards ss-cols-2">
-      <a class="ss-card ss-card-help" href="/support/">
-        <span class="ss-card-icon is-amber" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M6 4h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-5l-4.5 3.5V17H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" /></svg>
-        </span>
-        <div class="ss-card-body">
-          <strong>Обращение в поддержку</strong>
-          <small>Чек-лист перед обращением, внутренний ID и каналы связи (10:00–22:00 МСК)</small>
-        </div>
-      </a>
-
-      <a class="ss-card" href="/about/">
-        <span class="ss-card-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 10v6M12 7h.01" /></svg>
-        </span>
-        <div class="ss-card-body">
-          <strong>О базе знаний</strong>
-          <small>Отказ от ответственности, авторство и заметки по актуальности</small>
-        </div>
-      </a>
-    </div>
+    <section class="ss-home-contrib" aria-label="Участие в базе знаний">
+      <div class="ss-home-contrib-body">
+        <strong>Помогите улучшить базу знаний</strong>
+        <small>Поправьте устаревший шаг или предложите новую статью во встроенном редакторе — изменения публикуются после проверки.</small>
+      </div>
+      <div class="ss-home-contrib-actions">
+        <a class="ss-home-contrib-btn is-primary" href="/editor/?new=1">Предложить статью</a>
+        <a class="ss-home-contrib-btn" href="/editor/">Открыть редактор</a>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -449,6 +378,95 @@ const { isAutoDetected } = usePlatform()
   .ss-card.is-tile {
     flex-direction: row;
     align-items: center;
+  }
+
+  .ss-home-contrib {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .ss-home-contrib-actions {
+    width: 100%;
+  }
+
+  .ss-home-contrib-btn {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+.ss-home-contrib {
+  margin-top: 28px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  border: 1px solid var(--vp-c-border);
+  background: var(--ss-surface-card);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 20px;
+}
+
+.ss-home-contrib-body {
+  min-width: 0;
+}
+
+.ss-home-contrib-body strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+}
+
+.ss-home-contrib-body small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--vp-c-text-2);
+}
+
+.ss-home-contrib-actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ss-home-contrib-btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--vp-c-border);
+  background: var(--vp-c-bg);
+  color: var(--vp-c-text-1);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+@media (hover: hover) {
+  .ss-home-contrib-btn:hover {
+    border-color: var(--ss-accent-ring);
+    background: var(--ss-surface-hover);
+  }
+}
+
+.ss-home-contrib-btn.is-primary {
+  background: var(--ss-cta-bg);
+  border-color: var(--ss-cta-bg);
+  color: var(--ss-cta-text);
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .ss-home-contrib-btn.is-primary:hover {
+    background: var(--ss-cta-bg-hover);
+    border-color: var(--ss-cta-bg-hover);
   }
 }
 

@@ -1,12 +1,14 @@
 # По умолчанию любые изменения (корень, CI, скрипты, конфиги, движок) требуют ревью админов:
 *                                  @suplaka-faq/admins
 
-# Обычные правки статей и WebP-скриншотов могут принимать доверенные мейнтейнеры из чата:
+# Обычные правки статей, навигации и WebP-скриншотов могут принимать доверенные мейнтейнеры из чата:
 /docs/**/*.md                      @suplaka-faq/maintainers
+/docs/catalog.json                 @suplaka-faq/maintainers
 /docs/public/images/**/*.webp      @suplaka-faq/maintainers
 
 # Критичные пути внутри docs/ всегда остаются за админами:
 /docs/.vitepress/                  @suplaka-faq/admins
+/docs/editor/                      @suplaka-faq/admins
 /docs/public/robots.txt            @suplaka-faq/admins
 /docs/public/favicon.svg           @suplaka-faq/admins
 /docs/public/og/                   @suplaka-faq/admins

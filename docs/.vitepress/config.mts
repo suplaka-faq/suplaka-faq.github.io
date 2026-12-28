@@ -1,9 +1,54 @@
+import fsSync from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
+import matter from 'gray-matter'
 import sharp from 'sharp'
 import { defineConfig } from 'vitepress'
 import { SITE_META } from './site-meta.mjs'
+
+interface CatalogItem {
+  slug: string
+  title: string
+  description: string
+  icon?: string
+  accent?: string
+}
+
+interface CatalogGroup {
+  title: string
+  sidebarTitle?: string
+  columns?: number
+  tile?: boolean
+  items: CatalogItem[]
+}
+
+interface CatalogData {
+  cta: {
+    slug: string
+    sidebarGroup: string
+    title: string
+    description: string
+  }
+  groups: CatalogGroup[]
+}
+
+const CATALOG_PATH = fileURLToPath(new URL('../catalog.json', import.meta.url))
+const catalog: CatalogData = JSON.parse(fsSync.readFileSync(CATALOG_PATH, 'utf8'))
+
+const sidebarGroups = [
+  {
+    text: catalog.cta.sidebarGroup,
+    items: [{ text: catalog.cta.title, link: `/${catalog.cta.slug}/` }],
+  },
+  ...catalog.groups.map((group) => ({
+    text: group.sidebarTitle || group.title,
+    items: group.items.map((item) => ({
+      text: item.title,
+      link: `/${item.slug}/`,
+    })),
+  })),
+]
 
 const VIRTUAL_IMAGE_DIMS_ID = 'virtual:image-dimensions'
 const RESOLVED_VIRTUAL_IMAGE_DIMS_ID = '\0' + VIRTUAL_IMAGE_DIMS_ID
@@ -50,6 +95,127 @@ function imageDimensionsPlugin() {
   }
 }
 
+const VIRTUAL_EDITOR_DATA_ID = 'virtual:editor-data'
+const RESOLVED_VIRTUAL_EDITOR_DATA_ID = '\0' + VIRTUAL_EDITOR_DATA_ID
+const DOCS_ROOT_DIR = fileURLToPath(new URL('..', import.meta.url))
+const REPO_ROOT_DIR = fileURLToPath(new URL('../..', import.meta.url))
+
+const SAFE_MATTER_OPTIONS = {
+  engines: {
+    js: () => {
+      throw new Error('JavaScript frontmatter engine is disabled for security.')
+    },
+    javascript: () => {
+      throw new Error('JavaScript frontmatter engine is disabled for security.')
+    },
+    coffee: () => {
+      throw new Error('CoffeeScript frontmatter engine is disabled for security.')
+    },
+  },
+}
+
+function editorDataPlugin() {
+  return {
+    name: 'ss-editor-data',
+    resolveId(id: string) {
+      if (id === VIRTUAL_EDITOR_DATA_ID) return RESOLVED_VIRTUAL_EDITOR_DATA_ID
+      return null
+    },
+    async load(id: string) {
+      if (id !== RESOLVED_VIRTUAL_EDITOR_DATA_ID) return null
+
+      // 1. Articles from docs/<slug>/index.md (excluding home and editor itself)
+      const articles: Array<{
+        slug: string
+        title: string
+        ogTitle: string
+        description: string
+        ogCategory: string
+        body: string
+      }> = []
+
+      const docEntries = await fs.readdir(DOCS_ROOT_DIR, { withFileTypes: true })
+      for (const entry of docEntries) {
+        if (!entry.isDirectory()) continue
+        if (entry.name.startsWith('.') || entry.name === 'public' || entry.name === 'editor') continue
+        const mdPath = path.join(DOCS_ROOT_DIR, entry.name, 'index.md')
+        try {
+          const raw = await fs.readFile(mdPath, 'utf8')
+          const parsed = matter(raw, SAFE_MATTER_OPTIONS)
+          articles.push({
+            slug: entry.name,
+            title: String(parsed.data.title || ''),
+            ogTitle: String(parsed.data.ogTitle || ''),
+            description: String(parsed.data.description || ''),
+            ogCategory: String(parsed.data.ogCategory || 'Справка'),
+            body: parsed.content.replace(/^\r?\n/, ''),
+          })
+        } catch {
+          // Ignore folders without index.md
+        }
+      }
+      articles.sort((a, b) => a.slug.localeCompare(b.slug))
+
+      // 2. Catalog
+      let catalogData: CatalogData = catalog
+      try {
+        catalogData = JSON.parse(await fs.readFile(CATALOG_PATH, 'utf8'))
+      } catch {
+        // Fallback to startup catalog
+      }
+
+      // 3. Domain allowlist
+      let allowlist = { allowedPrefixes: [] as string[], exactUrls: [] as string[] }
+      try {
+        const rawAllow = JSON.parse(
+          await fs.readFile(path.join(REPO_ROOT_DIR, 'scripts', 'allowed-domains.json'), 'utf8'),
+        )
+        allowlist = {
+          allowedPrefixes: Array.isArray(rawAllow.allowedPrefixes) ? rawAllow.allowedPrefixes : [],
+          exactUrls: Array.isArray(rawAllow.exactUrls) ? rawAllow.exactUrls : [],
+        }
+      } catch {
+        // Keep empty allowlist on error
+      }
+
+      // 4. AI prompt block from AI_PROMPT.md
+      let gptPrompt = ''
+      try {
+        const promptMd = await fs.readFile(path.join(REPO_ROOT_DIR, 'AI_PROMPT.md'), 'utf8')
+        const m = promptMd.match(/````markdown\r?\n([\s\S]*?)\r?\n````/)
+        gptPrompt = m ? m[1].trim() : promptMd.trim()
+      } catch {
+        gptPrompt = ''
+      }
+
+      // 5. Existing WebP images per slug
+      const existingImages: Record<string, string[]> = {}
+      const dims: Record<string, { width: number; height: number }> = {}
+      await collectImageDimensions(PUBLIC_IMAGES_DIR, PUBLIC_IMAGES_DIR, dims)
+      for (const webPath of Object.keys(dims)) {
+        const match = webPath.match(/^\/images\/([^/]+)\//)
+        if (!match) continue
+        const slug = match[1]
+        if (!existingImages[slug]) existingImages[slug] = []
+        existingImages[slug].push(webPath)
+      }
+      for (const slug of Object.keys(existingImages)) {
+        existingImages[slug].sort()
+      }
+
+      return `export default ${JSON.stringify({
+        articles,
+        catalog: catalogData,
+        allowlist,
+        gptPrompt,
+        existingImages,
+        repoUrl: SITE_META.repoUrl,
+        repoBranch: SITE_META.repoBranch,
+      })}`
+    },
+  }
+}
+
 function escapeHtml(text: string): string {
   return String(text)
     .replace(/&/g, '&amp;')
@@ -87,7 +253,7 @@ export default defineConfig({
   scrollOffset: 96,
 
   vite: {
-    plugins: [imageDimensionsPlugin()],
+    plugins: [imageDimensionsPlugin(), editorDataPlugin()],
     resolve: {
       alias: [
         {
@@ -193,45 +359,7 @@ export default defineConfig({
       { text: 'О проекте', link: '/about/' },
     ],
 
-    sidebar: [
-      {
-        text: 'С чего начать',
-        items: [
-          { text: 'Не работает подключение', link: '/troubleshooting/' },
-        ],
-      },
-      {
-        text: 'Скорость и задержка',
-        items: [
-          { text: 'Низкая скорость', link: '/speed/' },
-          { text: 'Высокий пинг', link: '/ping/' },
-        ],
-      },
-      {
-        text: 'Настройка',
-        items: [
-          { text: 'Инструменты разработчика', link: '/dev-tools/' },
-          { text: 'Промежуточный сервер', link: '/routing/' },
-          { text: 'Отличие конфигов', link: '/configs/' },
-        ],
-      },
-      {
-        text: 'Справка',
-        items: [
-          { text: 'Официальное приложение', link: '/app/' },
-          { text: 'Лимит 50 ГБ на трафик', link: '/traffic-limit/' },
-          { text: 'Радар доступности', link: '/radar/' },
-          { text: 'Что такое tun0?', link: '/tun0/' },
-        ],
-      },
-      {
-        text: 'Помощь',
-        items: [
-          { text: 'Обращение в поддержку', link: '/support/' },
-          { text: 'О базе знаний', link: '/about/' },
-        ],
-      },
-    ],
+    sidebar: sidebarGroups,
 
     outline: {
       level: [2, 3],

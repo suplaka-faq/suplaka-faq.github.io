@@ -7,10 +7,18 @@ const { page } = useData()
 
 const hasRepo = computed(() => Boolean(SITE_META.repoUrl))
 
+const articleSlug = computed(() =>
+  page.value.relativePath
+    .replace(/\\/g, '/')
+    .replace(/\/index\.md$/, '')
+    .replace(/\.md$/, ''),
+)
+
 const editHref = computed(() => {
-  if (!SITE_META.repoUrl) return ''
-  const rel = page.value.relativePath.replace(/\\/g, '/')
-  return `${SITE_META.repoUrl}/edit/${SITE_META.repoBranch}/docs/${rel}`
+  if (articleSlug.value && articleSlug.value !== 'index' && articleSlug.value !== 'editor') {
+    return `/editor/?article=${encodeURIComponent(articleSlug.value)}`
+  }
+  return '/editor/'
 })
 
 const issueHref = computed(() => {
@@ -21,15 +29,15 @@ const issueHref = computed(() => {
 </script>
 
 <template>
-  <div v-if="hasRepo" class="ss-contribute-bar">
-    <a :href="editHref" target="_blank" rel="noopener noreferrer" class="ss-contrib-link">
+  <div class="ss-contribute-bar">
+    <a :href="editHref" class="ss-contrib-link">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M12 20h9M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
       </svg>
       <span>Предложить правку этой страницы</span>
     </a>
 
-    <a :href="issueHref" target="_blank" rel="noopener noreferrer" class="ss-contrib-link is-muted">
+    <a v-if="hasRepo" :href="issueHref" target="_blank" rel="noopener noreferrer" class="ss-contrib-link is-muted">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="9" />
         <path d="M12 8v4M12 16h.01" />

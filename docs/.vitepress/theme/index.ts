@@ -9,6 +9,7 @@ import BridgeDiagram from './components/BridgeDiagram.vue'
 import SupportChannels from './components/SupportChannels.vue'
 import RefreshIcon from './components/RefreshIcon.vue'
 import AboutCredits from './components/AboutCredits.vue'
+import ArticleEditor from './components/ArticleEditor.vue'
 import './style.css'
 
 export default {
@@ -23,5 +24,6 @@ export default {
     app.component('SupportChannels', SupportChannels)
     app.component('RefreshIcon', RefreshIcon)
     app.component('AboutCredits', AboutCredits)
+    app.component('ArticleEditor', ArticleEditor)
   },
 } satisfies Theme
